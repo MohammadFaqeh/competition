@@ -151,7 +151,8 @@ assert.strictEqual(run("diwanRoundWithdrawals(diwanRounds().find(r=>/أيلول/
 run("diwanMaterializeRounds();diwanState.config.rounds.forEach(r=>{if(!r.closedAt)r.closedAt='2026-11-24T00:00:00.000Z'});diwanState.config.rounds.push({id:'R-x',name:'جولة بالخطأ',startedAt:'2026-11-24T01:00:00.000Z',closedAt:null})");
 assert.strictEqual(run("diwanOpenRound().id"), "R-x");
 sandbox.confirm = () => true; sandbox.toast = () => {};
-run("confirmCancelDiwanRound()");
+// السؤال صار نافذة داخل المنصة (غير متزامنة)؛ نختبر التنفيذ الفعلي للإلغاء مباشرة.
+run("cancelDiwanRound()");
 assert.strictEqual(run("diwanOpenRound()"), null, "بعد الإلغاء لا جولة مفتوحة");
 assert.ok(!run("diwanRounds().some(r=>r.id==='R-x')"), "الجولة الملغاة لا تظهر");
 const mergedCancel = sandbox.mergeDiwanRounds([{ id: "R-x", startedAt: "2026-11-24", closedAt: null }], [{ id: "R-x", startedAt: "2026-11-24", closedAt: null, cancelled: true }]);

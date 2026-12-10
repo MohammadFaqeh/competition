@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261125-rights">
+  <link rel="stylesheet" href="styles.css?v=20261210-design">
   <!-- هوية «ليل المسابقة» للمسابقة السنوية فقط (كل قواعدها مقيّدة بـhtml.section-annual) — خطوطها محلية. -->
-  <link rel="stylesheet" href="theme-night.css?v=20261125-cheer2">
+  <link rel="stylesheet" href="theme-night.css?v=20261210-design">
   <!-- تقسيمة «ب» للوحة إدارة المسابقة السنوية (شريط أيقونات + شريط سفلي على الجوال). كل قواعدها مقيّدة بـhtml.layout-b،
        والصنف يُضاف دائماً للسنوية بسكربت الرأس (قرار الإدارة 2026-11-25: لا رجوع للشكل الكلاسيكي). -->
-  <link rel="stylesheet" href="layout-b.css?v=20261125-b6">
+  <link rel="stylesheet" href="layout-b.css?v=20261210-design">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/app-icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@
             <div id="committeeAlertsList" class="committee-alerts-list"><p class="committee-alerts-empty">لا توجد تنبيهات جديدة.</p></div>
           </section>
           <section class="panel committee-pass-rate-panel hidden">
-            <div class="panel-head"><div><span class="eyebrow">من المتسابقين الذين أنهوا الاختبار عند لجنتكم</span><h3>نسبة النجاح</h3></div></div>
+            <div class="panel-head"><div><span class="eyebrow">من المتسابقين الذين أنهوا الاختبار عند لجنتكم</span><h2 class="h3">نسبة النجاح</h2></div></div>
             <div class="pass-rate-row committee-pass-rate-row">
               <div class="pass-rate-ring-item"><div class="pass-rate-ring" id="committeePassRateRing"><span class="ring-value" id="committeePassRateValue">0%</span></div><span class="ring-label">النسبة</span></div>
               <div class="committee-pass-rate-counts">
@@ -230,8 +230,8 @@
         <button class="nav-item" data-short="الاختبارات" data-view="diwan" data-section="diwan"><i data-lucide="book-open-check"></i><span>اختبارات ديوان الحفاظ</span></button>
         <button class="nav-item" data-short="السجل" data-view="diwanStudents" data-section="diwan"><i data-lucide="contact"></i><span>سجل متسابقي الديوان</span></button>
         <button class="nav-item" data-short="الإنجاز" data-view="diwanStats" data-section="diwan"><i data-lucide="trophy"></i><span>لوحة الإنجاز</span></button>
-        <button class="nav-item" data-short="السجل" data-view="history" data-section="annual"><i data-lucide="history"></i><span>سجل السحوبات</span></button>
-        <button class="nav-item" data-short="المدة" data-view="examDuration" data-section="annual"><i data-lucide="timer"></i><span>مدة الاختبار</span></button>
+        <button class="nav-item" data-short="السحوبات" data-view="history" data-section="annual"><i data-lucide="history"></i><span>سجل السحوبات</span></button>
+        <button class="nav-item" data-short="مدة الاختبار" data-view="examDuration" data-section="annual"><i data-lucide="timer"></i><span>مدة الاختبار</span></button>
         <button class="nav-item" data-short="المراقبة" data-view="monitor" data-section="annual"><i data-lucide="eye"></i><span>مراقبة حية</span></button>
         <button class="nav-item" data-short="الإحصاءات" data-view="analytics" data-section="annual"><i data-lucide="chart-no-axes-combined"></i><span>الإحصاءات</span></button>
         <button class="nav-item" data-short="الإعدادات" data-view="settings"><i data-lucide="settings"></i><span>الإعدادات</span></button>
@@ -271,7 +271,7 @@
             <input type="date" id="dashboardDateInput" class="hidden">
             <small id="dashboardDateHint">الأرقام أدناه تراكمية لكامل الدورة (باستثناء إجمالي المتسابقين المسجَّلين الثابت دائماً)</small>
           </div>
-          <section id="issueReportsPanel" class="panel cloud-committees-panel hidden"><div class="panel-head"><div><span class="eyebrow">من لجان الاختبار قبل بدء الاختبار</span><h3>بلاغات أخطاء بيانات المتسابقين</h3></div><button id="refreshIssueReportsBtn" class="compact-btn" type="button">تحديث</button></div><div id="issueReportsList" class="committees-list"><p class="committee-alerts-empty">لا توجد بلاغات حالياً.</p></div></section>
+          <section id="issueReportsPanel" class="panel cloud-committees-panel hidden"><div class="panel-head"><div><span class="eyebrow">من لجان الاختبار قبل بدء الاختبار</span><h2 class="h3">بلاغات أخطاء بيانات المتسابقين</h2></div><button id="refreshIssueReportsBtn" class="compact-btn" type="button">تحديث</button></div><div id="issueReportsList" class="committees-list"><p class="committee-alerts-empty">لا توجد بلاغات حالياً.</p></div></section>
           <div class="stats-grid">
             <article class="stat"><div class="stat-icon green"><i data-lucide="users"></i></div><div><span>إجمالي المتسابقين</span><b id="statTotal">0</b><div class="stat-split"><span class="split-m">ذكور <b id="statTotalM">0</b></span><span class="split-f">إناث <b id="statTotalF">0</b></span></div></div></article>
             <article class="stat"><div class="stat-icon gold"><i data-lucide="clipboard-check"></i></div><div><span>تم امتحانهم</span><b id="statExamined">0</b><div class="stat-split"><span class="split-m">ذكور <b id="statExaminedM">0</b></span><span class="split-f">إناث <b id="statExaminedF">0</b></span></div></div></article>
@@ -280,7 +280,7 @@
             <article class="stat"><div class="stat-icon red"><i data-lucide="x-circle"></i></div><div><span>الراسبون</span><b id="statFailed">0</b><div class="stat-split"><span class="split-m">ذكور <b id="statFailedM">0</b></span><span class="split-f">إناث <b id="statFailedF">0</b></span></div></div></article>
           </div>
           <section class="panel pass-rate-panel">
-            <div class="panel-head"><div><span class="eyebrow">من المتسابقين المكتملة علاماتهم</span><h3>نسبة النجاح</h3></div></div>
+            <div class="panel-head"><div><span class="eyebrow">من المتسابقين المكتملة علاماتهم</span><h2 class="h3">نسبة النجاح</h2></div></div>
             <div class="pass-rate-row">
               <div class="pass-rate-ring-item"><div class="pass-rate-ring" id="passRateAllRing" data-tone="all"><span class="ring-value" id="passRateAll">0%</span></div><span class="ring-label">الكل</span></div>
               <div class="pass-rate-ring-item"><div class="pass-rate-ring" id="passRateMRing" data-tone="m"><span class="ring-value" id="passRateM">0%</span></div><span class="ring-label">ذكور</span></div>
@@ -288,7 +288,7 @@
             </div>
           </section>
           <section class="panel level-breakdown-panel">
-            <div class="panel-head"><div><span class="eyebrow">تفصيل الدورة</span><h3>التوزيع حسب المستوى</h3></div></div>
+            <div class="panel-head"><div><span class="eyebrow">تفصيل الدورة</span><h2 class="h3">التوزيع حسب المستوى</h2></div></div>
             <div id="levelBreakdownGrid" class="level-breakdown-grid"></div>
           </section>
         </section>
@@ -306,13 +306,13 @@
               <label>المتسابق<select id="drawParticipant"><option value="">اختبار مباشر (غير مسجل)</option></select></label>
               <div class="form-grid"><label>الاسم<input id="drawName" required placeholder="اسم المتسابق الثلاثي"></label><label>رقم الجلوس<input id="drawSeat" placeholder="اختياري"></label><label>المركز<input id="drawCenter" required placeholder="اسم المركز"></label><label>العمر<input id="drawAge" type="number" min="4" max="100" placeholder="اختياري"></label></div>
               <div class="step-title"><span>2</span><div><b>مستوى الحفظ</b><small>حدد الأجزاء التي يتقدم بها المتسابق</small></div></div>
-              <div class="form-grid"><label>عدد الأجزاء<select id="drawLevel" required><option value="">اختر المستوى</option><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select></label><label>عدد أسئلة الاختبار<input id="drawQuestionCount" type="number" min="1" max="15" value="3"></label></div>
+              <div class="form-grid"><label>عدد الأجزاء<select id="drawLevel" required><option value="">اختر المستوى</option><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select><small class="field-hint">تُسحب المواضع من الأجزاء المعتمدة للمتسابق فقط، ولا يتكرر موضع في الدورة.</small></label><label>عدد أسئلة الاختبار<input id="drawQuestionCount" type="number" min="1" max="15" value="3"><small class="field-hint">يُضبط تلقائياً حسب المستوى، ويمكن تعديله.</small></label></div>
               <div class="draw-parts-readonly"><span>الأجزاء المعتمدة للمتسابق</span><div class="draw-parts-row"><b id="drawPartsSummary">اختر متسابقًا مسجلًا</b><button type="button" id="drawPartsEditBtn" class="compact-btn hidden">تسجيل/تعديل الأجزاء</button></div><div id="drawPartsEditor" class="draw-parts-editor hidden"><input id="drawPartsInput" placeholder="مثال: 1-5 أو 1,3,5"><button type="button" id="drawPartsSaveBtn" class="compact-btn">حفظ الأجزاء</button><button type="button" id="drawPartsCancelBtn" class="compact-btn">إلغاء</button></div><small>يمكن تسجيل الأجزاء من هنا مباشرة أو من زر "تعديل" بقائمة المتسابقين — أي تسجيل من إحدى الجهتين يظهر فورًا بالأخرى.</small></div>
               <p id="drawError" class="form-error hidden"></p>
               <button class="draw-trigger" type="submit"><i data-lucide="sparkles"></i><span>تنفيذ السحب العادل</span><small>تثبيت النتيجة وحفظها في سجل الدورة</small></button>
             </form>
             <aside class="draw-side">
-              <section class="panel rules-panel"><div class="panel-head"><h3>ملخص الاختبار</h3><i data-lucide="badge-check"></i></div><ul><li><i data-lucide="check"></i> لا تتكرر مواضع الدورة</li><li><i data-lucide="check"></i> تُحفظ النتيجة تلقائياً</li><li><i data-lucide="check"></i> يمكن طباعة ورقة المتسابق</li></ul></section>
+              <section class="panel rules-panel"><div class="panel-head"><h2 class="h3">ملخص الاختبار</h2><i data-lucide="badge-check"></i></div><ul><li><i data-lucide="check"></i> لا تتكرر مواضع الدورة</li><li><i data-lucide="check"></i> تُحفظ النتيجة تلقائياً</li><li><i data-lucide="check"></i> يمكن طباعة ورقة المتسابق</li></ul></section>
               <section class="panel availability"><span>المتاح للمستوى الحالي</span><b id="availableCount">اختر الأجزاء</b><small>يُحدّث فورياً حسب سجل الدورة</small></section>
             </aside>
           </div>
@@ -344,11 +344,11 @@
               <button id="diwanRoundStartBtn" class="primary-btn" type="button"><i data-lucide="play"></i> بدء جولة جديدة</button>
             </section>
             <section id="diwanOverviewPanel" class="panel table-panel">
-              <div class="diwan-overview-head"><h3>الطالبات</h3><div class="search-box"><i data-lucide="search"></i><input id="diwanParticipantSearch" placeholder="ابحث بالاسم أو رقم الجلوس أو المركز"></div></div>
+              <div class="diwan-overview-head"><h2 class="h3">الطالبات</h2><div class="search-box"><i data-lucide="search"></i><input id="diwanParticipantSearch" placeholder="ابحث بالاسم أو رقم الجلوس أو المركز"></div></div>
               <div id="diwanStageBoard" class="diwan-stage-strip"></div>
               <div id="diwanSearchResults" class="diwan-stage-participants hidden"></div>
             </section>
-            <section id="diwanRoundsArchive" class="panel diwan-archive hidden"><div class="panel-head"><h3>الجولات السابقة</h3></div><div id="diwanRoundsArchiveList"></div></section>
+            <section id="diwanRoundsArchive" class="panel diwan-archive hidden"><div class="panel-head"><h2 class="h3">الجولات السابقة</h2></div><div id="diwanRoundsArchiveList"></div></section>
           </div>
           <section id="diwanStagePanel" class="panel table-panel hidden">
             <div class="diwan-stage-page-head"><button id="diwanStageBackBtn" class="secondary-btn" type="button"><i data-lucide="arrow-right"></i> كل المراحل</button><div><h2 id="diwanStagePageTitle"></h2><small id="diwanStagePageSub"></small></div></div>
@@ -363,18 +363,18 @@
           <div class="page-head diwan-head"><div><span class="eyebrow">ديوان الحفاظ — فرع الكورة</span><h1>لوحة الإنجاز</h1><p class="diwan-stats-lead">ترتيب الطالبات المستمرات وفق الأجزاء المعتمدة والمعدّلات.</p></div><div class="page-actions"><label class="diwan-stats-scope">الفترة<select id="diwanStatsScope" aria-label="فترة الإحصائيات"><option value="all">كل الجولات</option></select></label></div></div>
           <div id="diwanStatsTiles" class="diwan-stats-tiles"></div>
           <div class="diwan-stats-grid">
-            <section class="panel diwan-rank-panel"><div class="panel-head"><div><h3>الأكثر أجزاءً</h3><small>عدد الأجزاء المعتمدة من ثلاثين جزءاً</small></div><i data-lucide="book-open-check"></i></div><ol id="diwanRankJuz" class="diwan-rank-list"></ol></section>
-            <section class="panel diwan-rank-panel"><div class="panel-head"><div><h3>الأعلى معدّلاً</h3><small id="diwanRankAvgHint">متوسط علامات كل اختباراتها</small></div><i data-lucide="award"></i></div><ol id="diwanRankAvg" class="diwan-rank-list"></ol></section>
+            <section class="panel diwan-rank-panel"><div class="panel-head"><div><h2 class="h3">الأكثر أجزاءً</h2><small>عدد الأجزاء المعتمدة من ثلاثين جزءاً</small></div><i data-lucide="book-open-check"></i></div><ol id="diwanRankJuz" class="diwan-rank-list"></ol></section>
+            <section class="panel diwan-rank-panel"><div class="panel-head"><div><h2 class="h3">الأعلى معدّلاً</h2><small id="diwanRankAvgHint">متوسط علامات كل اختباراتها</small></div><i data-lucide="award"></i></div><ol id="diwanRankAvg" class="diwan-rank-list"></ol></section>
           </div>
-          <section id="diwanRankRoundPanel" class="panel diwan-rank-panel hidden"><div class="panel-head"><div><h3 id="diwanRankRoundTitle">إنجاز الجولة</h3><small>الأجزاء الجديدة المعتمدة في الجولة</small></div><i data-lucide="trending-up"></i></div><ol id="diwanRankRound" class="diwan-rank-list diwan-rank-list-wide"></ol></section>
-          <section class="panel table-panel diwan-centers-panel"><div class="panel-head"><div><h3>المراكز</h3><small id="diwanCentersHint">عدد الطالبات المستمرات ومتوسط الأجزاء والعلامات في كل مركز</small></div><i data-lucide="building-2"></i></div><div class="table-wrap"><table class="diwan-centers-table"><thead><tr><th>المركز</th><th>المستمرات</th><th>متوسط الأجزاء</th><th>متوسط العلامة</th><th>نجاحات</th></tr></thead><tbody id="diwanCentersBody"></tbody></table></div></section>
+          <section id="diwanRankRoundPanel" class="panel diwan-rank-panel hidden"><div class="panel-head"><div><h2 class="h3" id="diwanRankRoundTitle">إنجاز الجولة</h2><small>الأجزاء الجديدة المعتمدة في الجولة</small></div><i data-lucide="trending-up"></i></div><ol id="diwanRankRound" class="diwan-rank-list diwan-rank-list-wide"></ol></section>
+          <section class="panel table-panel diwan-centers-panel"><div class="panel-head"><div><h2 class="h3">المراكز</h2><small id="diwanCentersHint">عدد الطالبات المستمرات ومتوسط الأجزاء والعلامات في كل مركز</small></div><i data-lucide="building-2"></i></div><div class="table-wrap"><table class="diwan-centers-table"><thead><tr><th>المركز</th><th>المستمرات</th><th>متوسط الأجزاء</th><th>متوسط العلامة</th><th>نجاحات</th></tr></thead><tbody id="diwanCentersBody"></tbody></table></div></section>
         </section>
 
         <section id="diwanStudentsView" class="view">
           <div class="page-head"><div><span class="eyebrow">اختبارات ديوان الحفاظ</span><h1>سجل متسابقي الديوان</h1><p>كل المتسابقين بكل الاختبارات: لكل متسابق سجل دائم واحد يضم مكانه الحالي وكل محاولاته السابقة وأجزاءها ونتائجها وسجل العمليات. النقل بين الاختبارات أو الإزالة من اختبار لا يحذف أي شيء من السجل.</p></div><div class="page-actions"><button id="diwanStudentsTemplateBtn" class="secondary-btn"><i data-lucide="file-spreadsheet"></i> نموذج Excel</button><label class="secondary-btn file-btn"><i data-lucide="upload"></i> استيراد Excel<input id="diwanStudentsImportInput" type="file" accept=".xlsx,.xls,.csv"></label><button id="diwanStudentsAddBtn" class="primary-btn"><i data-lucide="user-plus"></i> متسابق جديد</button></div></div>
           <section class="panel table-panel">
             <div class="table-tools"><div class="search-box"><i data-lucide="search"></i><input id="diwanStudentsSearch" placeholder="ابحث بالاسم أو رقم الجلوس أو الرقم التسلسلي"></div><details id="diwanStudentsStageMulti" class="multi-filter"><summary>الاختبار الحالي: الكل</summary><div class="multi-filter-list"></div></details><details id="diwanStudentsStatusMulti" class="multi-filter"><summary>الحالة: الكل</summary><div class="multi-filter-list"></div></details><span id="diwanStudentsCount" class="filter-result-count">0 متسابق</span></div>
-            <div class="table-wrap"><table class="diwan-registry-table"><thead><tr><th>رقم الجلوس</th><th>الاسم</th><th>الرقم التسلسلي</th><th>الاختبار الحالي</th><th>الحالة الحالية</th><th>المحاولات</th></tr></thead><tbody id="diwanStudentsTable"></tbody></table></div>
+            <div class="table-wrap"><table class="diwan-registry-table"><thead><tr><th>رقم الجلوس</th><th>الاسم</th><th>الرقم التسلسلي</th><th>الاختبار الحالي</th><th>الحالة الحالية</th><th>المحاولات</th></tr></thead><tbody id="diwanStudentsTable"></tbody></table></div><nav id="diwanStudentsPager" class="pager-tabs" aria-label="صفحات سجل متسابقي الديوان"></nav>
           </section>
         </section>
 
@@ -391,8 +391,8 @@
         <section id="monitorView" class="view">
           <div class="page-head"><div><span class="eyebrow">متابعة حيّة بدون أي إشعار لهم</span><h1>مراقبة الاختبار</h1><p>اطّلع على سير الاختبار داخل أي لجنة لحظة بلحظة — من يُختبر الآن وأي موضع وصلوا له.</p></div></div>
           <div class="monitor-layout">
-            <section class="panel monitor-committees-panel"><div class="panel-head"><h3>اللجان</h3></div><div id="monitorCommitteeList" class="committees-list"></div></section>
-            <section class="panel monitor-detail-panel" id="monitorDetailPanel"><div class="monitor-empty">اختر لجنة من القائمة لعرض ما يجري داخلها الآن.</div></section>
+            <section class="panel monitor-committees-panel"><div class="panel-head"><h2 class="h3">اللجان</h2></div><div id="monitorCommitteeList" class="committees-list"></div></section>
+            <section class="panel monitor-detail-panel" id="monitorDetailPanel"><div class="monitor-empty">بعد تحميل اللجان، اختر لجنة لعرض ما يجري داخلها الآن.</div></section>
           </div>
         </section>
 
@@ -401,9 +401,9 @@
 
         <section id="analyticsView" class="view">
           <div class="page-head"><div><span class="eyebrow">شفافية الخوارزمية</span><h1>العدالة والإحصاءات</h1><p>مراقبة توزيع المواضع المستخدمة على أجزاء القرآن أثناء الدورة.</p></div><button id="runAuditBtn" class="secondary-btn"><i data-lucide="activity"></i> تشغيل فحص العشوائية</button></div>
-          <div class="analytics-grid"><section class="panel"><div class="panel-head"><h3>الاستخدام حسب الجزء</h3><span id="fairnessLabel" class="status-pill">لا توجد بيانات كافية</span></div><div id="distributionChart" class="distribution-chart"></div></section><section class="panel audit-panel"><div class="audit-score"><span>نتيجة الفحص</span><b id="auditScore">--</b><small id="auditDetail">شغّل الفحص لمحاكاة 100,000 سحب</small></div><div class="audit-notes"><p><i data-lucide="shield-check"></i> يستخدم النظام Web Crypto بدلاً من Math.random.</p><p><i data-lucide="database"></i> سلامة قاعدة الآيات تُفحص عند كل تشغيل.</p><p><i data-lucide="scale"></i> لا توجد أفضلية رقمية لأي جزء داخل المجموعة المختارة.</p></div></section></div>
-          <section id="committeeBreakdownPanel" class="panel hidden"><div class="panel-head"><div><span class="eyebrow">أداء كل لجنة اختبار</span><h3>التوزيع حسب اللجان</h3></div><div class="panel-head-actions"><label id="committeeBreakdownGenderLabel" class="committee-breakdown-gender-label hidden">عرض<select id="committeeBreakdownGender" class="committee-breakdown-gender-select"></select></label><details id="committeeBreakdownCentersDropdown" class="committee-breakdown-centers"><summary id="committeeBreakdownCentersSummary">المركز: الكل</summary><div id="committeeBreakdownCentersList" class="committee-breakdown-centers-list"></div></details></div></div><div id="committeeBreakdownList" class="committee-breakdown-list"></div></section>
-          <section id="scoreComparisonPanel" class="panel hidden"><div class="panel-head"><div><span class="eyebrow">للإدارة الرئيسية ومشرف المسابقة فقط</span><h3>مقارنة علامات اللجان</h3></div><div class="panel-head-actions"><button id="exportScoreComparisonBtn" class="secondary-btn" type="button"><i data-lucide="file-spreadsheet"></i> تنزيل Excel</button><button id="refreshScoreComparisonBtn" class="secondary-btn" type="button"><i data-lucide="refresh-cw"></i> تحديث</button><button id="deleteAllScoreComparisonBtn" class="danger-btn" type="button"><i data-lucide="trash-2"></i> حذف الكل</button></div></div><div class="committee-tools"><div class="search-box"><i data-lucide="search"></i><input id="scoreComparisonSearch" placeholder="ابحث باسم المتسابق"></div><select id="scoreComparisonCommitteeFilter" aria-label="فرز حسب اللجنة"><option value="all">اللجنة: الكل</option></select></div><div class="table-wrap"><table><thead><tr><th>المتسابق</th><th>اللجنة</th><th>علامة الرئيس</th><th>علامة العضو</th><th>العلامة المعتمدة</th><th>الإجراءات</th></tr></thead><tbody id="scoreComparisonTable"><tr><td class="table-empty" colspan="6">افتح هذه الشاشة لتحميل المقارنة</td></tr></tbody></table></div><nav id="scoreComparisonPager" class="pager-tabs" aria-label="صفحات مقارنة العلامات"></nav></section>
+          <div class="analytics-grid"><section class="panel"><div class="panel-head"><h2 class="h3">الاستخدام حسب الجزء</h2><span id="fairnessLabel" class="status-pill">لا توجد بيانات كافية</span></div><div id="distributionChart" class="distribution-chart"></div></section><section class="panel audit-panel"><div class="audit-score"><span>نتيجة الفحص</span><b id="auditScore">--</b><small id="auditDetail">شغّل الفحص لمحاكاة 100,000 سحب</small></div><div class="audit-notes"><p><i data-lucide="shield-check"></i> السحب عشوائي آمن لا يمكن توقّعه أو التحكم بنتيجته.</p><p><i data-lucide="database"></i> سلامة قاعدة الآيات تُفحص عند كل تشغيل.</p><p><i data-lucide="scale"></i> لا توجد أفضلية رقمية لأي جزء داخل المجموعة المختارة.</p></div></section></div>
+          <section id="committeeBreakdownPanel" class="panel hidden"><div class="panel-head"><div><span class="eyebrow">أداء كل لجنة اختبار</span><h2 class="h3">التوزيع حسب اللجان</h2></div><div class="panel-head-actions"><label id="committeeBreakdownGenderLabel" class="committee-breakdown-gender-label hidden">عرض<select id="committeeBreakdownGender" class="committee-breakdown-gender-select"></select></label><details id="committeeBreakdownCentersDropdown" class="committee-breakdown-centers"><summary id="committeeBreakdownCentersSummary">المركز: الكل</summary><div id="committeeBreakdownCentersList" class="committee-breakdown-centers-list"></div></details></div></div><div id="committeeBreakdownList" class="committee-breakdown-list"></div></section>
+          <section id="scoreComparisonPanel" class="panel hidden"><div class="panel-head"><div><span class="eyebrow">للإدارة الرئيسية ومشرف المسابقة فقط</span><h2 class="h3">مقارنة علامات اللجان</h2></div><div class="panel-head-actions"><button id="exportScoreComparisonBtn" class="secondary-btn" type="button"><i data-lucide="file-spreadsheet"></i> تنزيل Excel</button><button id="refreshScoreComparisonBtn" class="secondary-btn" type="button"><i data-lucide="refresh-cw"></i> تحديث</button><button id="deleteAllScoreComparisonBtn" class="danger-btn" type="button"><i data-lucide="trash-2"></i> حذف الكل</button></div></div><div class="committee-tools"><div class="search-box"><i data-lucide="search"></i><input id="scoreComparisonSearch" placeholder="ابحث باسم المتسابق"></div><select id="scoreComparisonCommitteeFilter" aria-label="فرز حسب اللجنة"><option value="all">اللجنة: الكل</option></select></div><div class="table-wrap"><table><thead><tr><th>المتسابق</th><th>اللجنة</th><th>علامة الرئيس</th><th>علامة العضو</th><th>العلامة المعتمدة</th><th>الإجراءات</th></tr></thead><tbody id="scoreComparisonTable"><tr><td class="table-empty" colspan="6">افتح هذه الشاشة لتحميل المقارنة</td></tr></tbody></table></div><nav id="scoreComparisonPager" class="pager-tabs" aria-label="صفحات مقارنة العلامات"></nav></section>
         </section>
 
         <section id="settingsView" class="view">
@@ -420,7 +420,7 @@
           <div class="settings-body">
           <div id="rootOnlySettingsGrid" class="settings-grid">
             <form id="settingsForm" class="panel" data-settings-pane="general" data-section="annual">
-              <h3>بيانات الدورة</h3>
+              <h2 class="h3">بيانات الدورة</h2>
               <label>اسم المسابقة<input id="settingsCompetitionName" required></label>
               <label class="settings-toggle"><span class="settings-toggle-text"><b>إظهار مستوى القرآن الكامل بالإحصائيات</b><small>مستوى 30 جزءاً</small></span><span class="switch"><input id="settingsShowFullQuran" type="checkbox"><span class="switch-slider"></span></span></label>
               <label class="settings-toggle"><span class="settings-toggle-text"><b>إظهار مواضع السحب للجان</b><small>عطّلها لإخفاء المواضع مؤقتاً دون حذفها، وفعّلها عند بدء المسابقة</small></span><span class="switch"><input id="settingsShowDraws" type="checkbox"><span class="switch-slider"></span></span></label>
@@ -445,13 +445,13 @@
               <div id="settingsSaveBar" class="settings-save-bar hidden" role="status"><span><i data-lucide="info"></i> لديك تغييرات غير محفوظة</span><div><button id="settingsSaveUndo" type="button" class="secondary-btn">تراجع</button><button type="submit" class="primary-btn">حفظ</button></div></div>
             </form>
             <section class="panel" data-settings-pane="general">
-              <div class="panel-head"><h3>المراكز</h3></div>
+              <div class="panel-head"><h2 class="h3">المراكز</h2></div>
               <form id="centerForm" class="settings-inline-form"><label class="sr-only" for="newCenterName">اسم المركز</label><input id="newCenterName" required placeholder="اسم مركز جديد، مثال: مركز الرسالة"><button class="secondary-btn" type="submit"><i data-lucide="plus"></i> إضافة</button></form>
               <p class="settings-note">تظهر بقائمة اختيار المركز عند تسجيل متسابق<span class="koura-only"> (السنوية وديوان الحفاظ)</span>، حتى قبل تسجيل أي متسابق فيها.</p>
               <div id="managedCentersList" class="committees-list"></div>
             </section>
             <section class="panel" data-settings-pane="data" data-section="annual">
-              <h3>النسخ الاحتياطي</h3>
+              <h2 class="h3">النسخ الاحتياطي</h2>
               <p class="settings-note">نزّل نسخة قبل يوم المسابقة وبعده واحفظها بمكان آمن.</p>
               <div class="backup-actions">
                 <button id="backupBtn" class="primary-btn"><i data-lucide="archive"></i> تنزيل نسخة احتياطية</button>
@@ -462,19 +462,19 @@
                 <div><b><i data-lucide="triangle-alert"></i> بدء دورة جديدة</b><small>يمسح المتسابقين وسجل السحوبات من هذه الدورة. نزّل نسخة احتياطية أولاً.</small></div>
                 <button id="newCycleBtn" class="danger-btn"><i data-lucide="rotate-ccw"></i> بدء دورة جديدة</button>
               </div>
-              <div class="data-source"><i data-lucide="badge-check"></i><div><b>مصدر القرآن</b><span>Quran Foundation Content API v4</span><small>النص العثماني، ترقيم مصحف المدينة 604 صفحات</small></div></div>
+              <div class="data-source"><i data-lucide="badge-check"></i><div><b>مصدر القرآن</b><span>مؤسسة القرآن (Quran Foundation)</span><small>النص العثماني، ترقيم مصحف المدينة 604 صفحات</small></div></div>
             </section>
           </div>
           <section class="panel" data-settings-pane="general">
-            <h3>هذا الجهاز</h3>
+            <h2 class="h3">هذا الجهاز</h2>
             <label class="settings-toggle"><span class="settings-toggle-text"><b>تحديث تلقائي مباشر كل 9 ثوانٍ</b><small>فعّله يوم الامتحان فقط لتوفير الداتا والبطارية — يُطبَّق فوراً على هذا الجهاز</small></span><span class="switch"><input id="settingsLiveAutoRefresh" type="checkbox"><span class="switch-slider"></span></span></label>
           </section>
           <section id="cloudCommitteesPanel" class="panel cloud-committees-panel hidden" data-settings-pane="committees">
-            <div class="panel-head"><h3>لجان الاختبار</h3><div class="panel-head-actions"><button id="sendCommitteeBroadcastBtn" class="secondary-btn hidden" type="button"><i data-lucide="megaphone"></i> رسالة للجان</button><button type="button" class="primary-btn" data-settings-drawer-open="committeeDrawer"><i data-lucide="plus"></i> إضافة لجنة</button></div></div>
+            <div class="panel-head"><h2 class="h3">لجان الاختبار</h2><div class="panel-head-actions"><button id="sendCommitteeBroadcastBtn" class="secondary-btn hidden" type="button"><i data-lucide="megaphone"></i> رسالة للجان</button><button type="button" class="primary-btn" data-settings-drawer-open="committeeDrawer"><i data-lucide="plus"></i> إضافة لجنة</button></div></div>
             <div id="committeesList" class="committees-list"></div>
             <div id="committeeDrawer" class="settings-drawer" aria-hidden="true">
               <div class="settings-drawer-card" role="dialog" aria-modal="true" aria-labelledby="committeeDrawerTitle">
-                <div class="settings-drawer-head"><h3 id="committeeDrawerTitle">إضافة لجنة</h3><button type="button" class="icon-btn" data-settings-drawer-close aria-label="إغلاق"><i data-lucide="x"></i></button></div>
+                <div class="settings-drawer-head"><h2 class="h3" id="committeeDrawerTitle">إضافة لجنة</h2><button type="button" class="icon-btn" data-settings-drawer-close aria-label="إغلاق"><i data-lucide="x"></i></button></div>
                 <form id="committeeAccountForm" class="committee-account-form">
                   <input id="editingCommitteeId" type="hidden">
                   <label>اسم اللجنة<input id="newCommitteeName" required placeholder="مثال: لجنة المستوى الأول"></label>
@@ -482,7 +482,7 @@
                   <label>اسم رئيس اللجنة<input id="newCommitteeChairmanName" required placeholder="الاسم الثلاثي"></label>
                   <label>رمز رئيس اللجنة<input id="newCommitteeCode" required maxlength="20" placeholder="مثال: L01"></label>
                   <label>PIN رئيس اللجنة<input id="newCommitteePin" type="password" inputmode="numeric" minlength="4" placeholder="4 خانات أو أكثر"></label>
-                  <fieldset><legend>المستويات المسؤولة عنها</legend><div id="committeeLevelOptions" class="committee-level-options"></div></fieldset>
+                  <fieldset><legend>المستويات المسؤولة عنها</legend><small class="field-hint">تظهر للجنة أسماء المتسابقين من هذه المستويات فقط، وتختبرهم وحدهم.</small><div id="committeeLevelOptions" class="committee-level-options"></div></fieldset>
                   <div class="committee-form-actions"><button class="primary-btn" type="submit"><i data-lucide="user-plus"></i> <span id="committeeSubmitLabel">إضافة اللجنة</span></button><button id="cancelCommitteeEdit" class="secondary-btn hidden" type="button">إلغاء التعديل</button></div>
                 </form>
                 <p class="settings-note">لكل لجنة رمز وPIN للدخول. عند التعديل، اترك PIN فارغاً للاحتفاظ بالرقم الحالي.</p>
@@ -490,11 +490,11 @@
             </div>
           </section>
           <section id="subAdminsPanel" class="panel cloud-committees-panel hidden" data-settings-pane="accounts">
-            <div class="panel-head"><h3>حسابات المسؤول الفرعي</h3><button type="button" class="primary-btn" data-settings-drawer-open="subAdminDrawer"><i data-lucide="plus"></i> إضافة حساب</button></div>
+            <div class="panel-head"><h2 class="h3">حسابات المسؤول الفرعي</h2><button type="button" class="primary-btn" data-settings-drawer-open="subAdminDrawer"><i data-lucide="plus"></i> إضافة حساب</button></div>
             <div id="subAdminsList" class="committees-list"></div>
             <div id="subAdminDrawer" class="settings-drawer" aria-hidden="true">
               <div class="settings-drawer-card" role="dialog" aria-modal="true" aria-labelledby="subAdminDrawerTitle">
-                <div class="settings-drawer-head"><h3 id="subAdminDrawerTitle">إضافة حساب مسؤول فرعي</h3><button type="button" class="icon-btn" data-settings-drawer-close aria-label="إغلاق"><i data-lucide="x"></i></button></div>
+                <div class="settings-drawer-head"><h2 class="h3" id="subAdminDrawerTitle">إضافة حساب مسؤول فرعي</h2><button type="button" class="icon-btn" data-settings-drawer-close aria-label="إغلاق"><i data-lucide="x"></i></button></div>
                 <form id="subAdminAccountForm" class="committee-account-form">
                   <input id="editingSubAdminId" type="hidden">
                   <label>اسم الحساب<input id="newSubAdminName" required placeholder="مثال: مسؤول الذكور"></label>
@@ -508,16 +508,16 @@
             </div>
           </section>
           <section id="permissionsManagementPanel" class="panel cloud-committees-panel hidden" data-settings-pane="accounts">
-            <div class="panel-head"><h3>إدارة الصلاحيات</h3></div>
+            <div class="panel-head"><h2 class="h3">إدارة الصلاحيات</h2></div>
             <div class="monitor-role-tabs committee-track-tabs" id="permissionsCategoryTabs"><button type="button" class="compact-btn is-active" data-permissions-category="supervisor">مشرفو المسابقة</button><button type="button" class="compact-btn" data-permissions-category="sub_admin">المسؤولون الفرعيون</button><button type="button" class="compact-btn" data-permissions-category="committee">اللجان</button></div>
             <div class="monitor-layout"><div class="monitor-committees-panel"><div id="permissionsSubjectList" class="committees-list"></div></div><div class="monitor-detail-panel" id="permissionsDetailPanel"><div class="monitor-empty">اختر حسابًا أو لجنة من القائمة لعرض صلاحياتها.</div></div></div>
           </section>
           <section id="drRequestsPanel" class="panel cloud-committees-panel hidden" data-settings-pane="requests" data-section="annual">
-            <div class="panel-head"><div><h3>طلبات DR بانتظار الموافقة</h3><p class="settings-note">تسجيل علامة يدوي طارئ عند تعطل النظام.</p></div><button id="approveAllDrBtn" class="secondary-btn" type="button">موافقة على الكل</button></div>
+            <div class="panel-head"><div><h2 class="h3">طلبات DR بانتظار الموافقة</h2><p class="settings-note">تسجيل علامة يدوي طارئ عند تعطل النظام.</p></div><button id="approveAllDrBtn" class="secondary-btn" type="button">موافقة على الكل</button></div>
             <div id="drRequestsList" class="committees-list"><p class="committee-alerts-empty">لا توجد طلبات حاليًا.</p></div>
           </section>
           <section id="activityLogPanel" class="panel hidden" data-settings-pane="activity">
-            <div class="panel-head"><h3>سجل النشاط</h3><div class="panel-head-actions"><label class="activity-log-filter">الفاعل<select id="activityLogFilter"><option value="all">الكل</option></select></label><button id="refreshActivityLogBtn" class="compact-btn" type="button">تحديث السجل</button></div></div>
+            <div class="panel-head"><h2 class="h3">سجل النشاط</h2><div class="panel-head-actions"><label class="activity-log-filter">الفاعل<select id="activityLogFilter"><option value="all">الكل</option></select></label><button id="refreshActivityLogBtn" class="compact-btn" type="button">تحديث السجل</button></div></div>
             <div id="activityLogList" class="final-edit-audit-list"><p class="committee-alerts-empty">لا يوجد نشاط مسجل بعد.</p></div>
           </section>
           </div>
@@ -543,7 +543,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="cloud.js?v=20261125-myname"></script>
-  <script src="app.js?v=20261125-cheer"></script>
+  <script src="app.js?v=20261210-design"></script>
   <script src="demo.js?v=20261013-9slides"></script>
 </body>
 </html>

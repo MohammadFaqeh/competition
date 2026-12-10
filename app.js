@@ -80,7 +80,8 @@ let memberPositionSyncTimer=null;
 function stopMemberPositionSync(){if(memberPositionSyncTimer)clearInterval(memberPositionSyncTimer);memberPositionSyncTimer=null}
 let idleLogoutTimer=null;
 let clockTimer=null;
-function updateClock(){const el=$("#todayTime");if(el)el.textContent=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})}
+// الوقت بالعربية (ص/م) بأرقام لاتينية كبقية المنصة، بلا ثوانٍ تتحرك في زاوية الشاشة.
+function updateClock(){const el=$("#todayTime");if(!el)return;const now=new Date(),h=now.getHours(),m=String(now.getMinutes()).padStart(2,"0"),text=`${h%12||12}:${m} ${h<12?"ص":"م"}`;if(el.textContent!==text)el.textContent=text}
 const LAST_ADMIN_VIEW_KEY="competition-last-admin-view";
 // قسمان على نفس الموقع ونفس الحسابات: «المسابقة السنوية» (index.html) و«ديوان الحفاظ» (index.html?app=diwan / diwan.html).
 // يُحدَّد بسكربت صغير برأس index.html قبل الرسم (window.APP_SECTION + صنف section-* على <html>). كل قسم يعرض صفحاته فقط:
@@ -575,7 +576,7 @@ function bindEvents(){
   bindDiwanMultiFilter($("#diwanStudentsStageMulti"),()=>diwanStudentsStageSelection,value=>{diwanStudentsStageSelection=value},renderDiwanStudents);
   bindDiwanMultiFilter($("#diwanStudentsStatusMulti"),()=>diwanStudentsStatusSelection,value=>{diwanStudentsStatusSelection=value},renderDiwanStudents);
   document.addEventListener("click",event=>{$$("details.multi-filter[open]").forEach(menu=>{if(!menu.contains(event.target))menu.removeAttribute("open")})});
-  $("#diwanStudentsSearch")?.addEventListener("input",renderDiwanStudents);
+  $("#diwanStudentsSearch")?.addEventListener("input",()=>{diwanStudentsPage=1;renderDiwanStudents()});
   $("#diwanStudentsImportInput")?.addEventListener("change",importDiwanExcel);
   $("#diwanStudentsTemplateBtn")?.addEventListener("click",downloadDiwanImportTemplate);
   $("#diwanStudentsAddBtn")?.addEventListener("click",()=>openDiwanParticipantModal());
@@ -604,6 +605,7 @@ function bindEvents(){
   $("#trialChangePinBtn")?.addEventListener("click",openTrialSetPinModal);
   $("#drawParticipant").addEventListener("change",loadParticipantIntoDraw);
   $("#drawLevel").addEventListener("change",levelChanged);
+  $("#drawName")?.addEventListener("input",updateAvailability);
   $("#drawQuestionCount").addEventListener("input",updateAvailability);
   const dashboardDateInput=$("#dashboardDateInput");
   if(dashboardDateInput){
@@ -750,6 +752,32 @@ function syncTopViewTitle(view){const title=$("#topViewTitle");if(title){view=vi
 const normalizeQuickSearch=text=>String(text||"").replace(/[ً-ْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").toLowerCase().trim();
 // البحث السريع بالشريط العلوي: اسم صفحة (مثل «السحب») يفتحها، وغير ذلك يفتح «المتسابقون» مفلترةً بالنص (اسم/رقم جلوس/مركز).
 function runQuickSearch(raw){const query=String(raw||"").trim();if(!query)return;const normalized=normalizeQuickSearch(query);const page=normalized.length>=2&&!/^\d+$/.test(normalized)?$$(".sidebar .nav-item[data-view]").find(item=>!item.classList.contains("hidden")&&!inOtherSection(item)&&!(operationMode==="local"&&LOCAL_HIDDEN_VIEWS.has(item.dataset.view))&&[item.querySelector("span")?.textContent,item.dataset.short].some(label=>normalizeQuickSearch(label).includes(normalized))):null;if(page)navigate(page.dataset.view);else{navigate("participants");const input=$("#participantSearch");if(input){input.value=query;input.dispatchEvent(new Event("input",{bubbles:true}))}}const box=$("#quickSearchInput");if(box){box.value="";box.blur()}}
+// اقتراحات البحث السريع أثناء الكتابة: صفحات ومتسابقون (حتى 6)، بالأسهم وEnter، وEsc للإغلاق.
+// Enter بلا اختيار يبقى كما كان (runQuickSearch). القائمة للعرض فقط — لا تغيّر أي بيانات.
+let quickSuggestItems=[],quickSuggestActive=-1;
+function quickSuggestPages(normalized){return normalized.length<2||/^\d+$/.test(normalized)?[]:$$(".sidebar .nav-item[data-view]").filter(item=>!item.classList.contains("hidden")&&!inOtherSection(item)&&!(operationMode==="local"&&LOCAL_HIDDEN_VIEWS.has(item.dataset.view))&&[item.querySelector("span")?.textContent,item.dataset.short].some(label=>normalizeQuickSearch(label).includes(normalized))).slice(0,3).map(item=>({kind:"page",view:item.dataset.view,label:item.querySelector("span")?.textContent.trim()||item.dataset.short}))}
+function quickSuggestPeople(normalized){if(!normalized||APP_SECTION!=="annual")return[];const digits=normalizeDigits(normalized);return (state?.participants||[]).filter(p=>normalizeQuickSearch(p.name).includes(normalized)||String(p.seat||"")===digits||(digits.length>=2&&String(p.seat||"").startsWith(digits))).slice(0,6).map(p=>({kind:"person",query:p.seat?String(p.seat):p.name,label:p.name,meta:[p.seat?`رقم الجلوس ${p.seat}`:"",p.center||""].filter(Boolean).join(" · ")}))}
+function renderQuickSuggest(){
+  const list=$("#quickSearchSuggest"),input=$("#quickSearchInput");if(!list||!input)return;
+  const normalized=normalizeQuickSearch(input.value);
+  quickSuggestItems=normalized?[...quickSuggestPages(normalized),...quickSuggestPeople(normalized)].slice(0,7):[];quickSuggestActive=-1;
+  if(!normalized){list.classList.add("hidden");input.setAttribute("aria-expanded","false");return}
+  list.innerHTML=quickSuggestItems.length?quickSuggestItems.map((item,i)=>`<li role="option" id="quickSuggest-${i}" data-quick-index="${i}" aria-selected="false"><i data-lucide="${item.kind==="page"?"layout-grid":"user-round"}"></i><span><b>${escapeHtml(item.label)}</b>${item.kind==="page"?"<small>صفحة</small>":item.meta?`<small>${escapeHtml(item.meta)}</small>`:""}</span></li>`).join(""):`<li class="quick-suggest-empty">لا نتائج مطابقة — اضغط Enter للبحث في المتسابقين</li>`;
+  list.classList.remove("hidden");input.setAttribute("aria-expanded","true");
+  $$("[data-quick-index]",list).forEach(li=>li.addEventListener("mousedown",event=>{event.preventDefault();quickSuggestActive=Number(li.dataset.quickIndex);pickQuickSuggestion()}));
+  lucide.createIcons();
+}
+function moveQuickSuggest(step){const list=$("#quickSearchSuggest");if(!quickSuggestItems.length||!list)return;quickSuggestActive=(quickSuggestActive+step+quickSuggestItems.length)%quickSuggestItems.length;$$("[data-quick-index]",list).forEach(li=>{const on=Number(li.dataset.quickIndex)===quickSuggestActive;li.classList.toggle("is-active",on);li.setAttribute("aria-selected",on?"true":"false")});$("#quickSearchInput")?.setAttribute("aria-activedescendant",`quickSuggest-${quickSuggestActive}`)}
+function hideQuickSuggest(){const list=$("#quickSearchSuggest");if(list)list.classList.add("hidden");$("#quickSearchInput")?.setAttribute("aria-expanded","false");quickSuggestActive=-1}
+function pickQuickSuggestion(){const item=quickSuggestItems[quickSuggestActive];if(!item)return false;hideQuickSuggest();if(item.kind==="page"){navigate(item.view);const box=$("#quickSearchInput");if(box){box.value="";box.blur()}}else runQuickSearch(item.query);return true}
+function setupQuickSuggest(){
+  const input=$("#quickSearchInput"),form=$("#quickSearchForm");if(!input||!form||$("#quickSearchSuggest"))return;
+  form.insertAdjacentHTML("beforeend",`<ul id="quickSearchSuggest" class="quick-suggest hidden" role="listbox" aria-label="اقتراحات البحث"></ul>`);
+  input.setAttribute("role","combobox");input.setAttribute("aria-controls","quickSearchSuggest");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");
+  input.addEventListener("input",renderQuickSuggest);
+  input.addEventListener("keydown",event=>{if(event.key==="ArrowDown"){event.preventDefault();moveQuickSuggest(1)}else if(event.key==="ArrowUp"){event.preventDefault();moveQuickSuggest(-1)}else if(event.key==="Escape")hideQuickSuggest()});
+  input.addEventListener("blur",()=>setTimeout(hideQuickSuggest,120));
+}
 // شارة الحساب: تعرض الاسم الكامل والدور، والمدير (السحابي) يعدّل اسمه الظاهر من هنا — التحقق والصلاحية بالخادم (RLS).
 function currentAccountRoleLabel(){if(operationMode==="local")return "المشرف المحلي";const kind=window.CloudCompetition?.context?.kind;return kind==="admin"?"مدير المسابقة":kind==="supervisor"?"مشرف المسابقة":kind==="subAdmin"?"مسؤول فرعي":"حساب"}
 function openMyAccountModal(){
@@ -761,7 +789,8 @@ function openMyAccountModal(){
 }
 function setupLayoutB(){
   $$("[data-current-year]").forEach(el=>{el.textContent=String(new Date().getFullYear())});
-  $("#quickSearchForm")?.addEventListener("submit",event=>{event.preventDefault();runQuickSearch($("#quickSearchInput").value)});
+  $("#quickSearchForm")?.addEventListener("submit",event=>{event.preventDefault();if(pickQuickSuggestion())return;runQuickSearch($("#quickSearchInput").value)});
+  setupQuickSuggest();
   $("#quickSearchPhoneBtn")?.addEventListener("click",()=>{navigate("participants");$("#participantSearch")?.focus()});
   $("#bottomNavMore")?.addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
   $("#topAccountChip")?.addEventListener("click",openMyAccountModal);
@@ -790,7 +819,7 @@ function loadPersistedParticipantFilters(){try{return JSON.parse(localStorage.ge
 function restoreListControls(ui={}){for(const [id,value] of Object.entries(ui)){const element=$("#"+id);if(element&&id!=="scrollY")element.value=value}}
 function recordBrowserRoute(route,{replace=false}={}){if(applyingBrowserHistory)return;const current=history.state,same=current?.marker===HISTORY_MARKER&&current.surface===route.surface&&current.view===(route.view||current.view)&&current.screen===(route.screen||current.screen);const entry={marker:HISTORY_MARKER,mode:operationMode,...route,ui:currentListUi()};const url=new URL(location.href);url.hash=route.surface==="admin"?`admin/${route.view||"dashboard"}`:route.surface==="committee"?"committee":route.surface==="gateway"?"gateway":route.screen||"gateway";((replace||same)?history.replaceState:history.pushState).call(history,entry,"",url)}
 function hasUnfinishedAssessment(){if(!activeCloudSession)return false;const participant=state.participants.find(item=>item.id===activeCloudSession.participant_id);return Boolean(participant?.assessment&&participant.assessment.status!=="final")}
-function initializeBrowserNavigation(){if(history.state?.marker!==HISTORY_MARKER)recordBrowserRoute({surface:"gateway"},{replace:true});window.addEventListener("popstate",event=>{const target=event.state;if(!target||target.marker!==HISTORY_MARKER){history.forward();return}if(hasUnfinishedAssessment()&&!confirm("التقييم الحالي غير معتمد بعد، لكنه محفوظ كمسودة. هل تريد مغادرة شاشة التقييم؟")){history.forward();return}applyingBrowserHistory=true;try{closeModal();restoreListControls(target.ui);operationMode=target.mode||operationMode;if(target.surface==="admin"){showScreen("");$("#app").classList.remove("hidden");dockColorModeToggle(true);navigate(target.view||"dashboard",{historyMode:"none",ui:target.ui})}else if(target.surface==="committee"){$("#app").classList.add("hidden");showScreen("committeeApp");renderCommitteeStudents();requestAnimationFrame(()=>window.scrollTo(0,target.ui?.scrollY||0))}else{$("#app").classList.add("hidden");showScreen(target.surface==="gateway"?"gatewayScreen":target.screen||"gatewayScreen");requestAnimationFrame(()=>window.scrollTo(0,target.ui?.scrollY||0))}}finally{applyingBrowserHistory=false}});let routeTimer;document.addEventListener("input",event=>{if(!["participantSearch","historySearch","committeeSearch"].includes(event.target.id))return;clearTimeout(routeTimer);routeTimer=setTimeout(()=>{if(history.state?.marker===HISTORY_MARKER)recordBrowserRoute(history.state,{replace:true})},150)});document.addEventListener("change",event=>{if(!["participantFilter","committeeStatusFilter"].includes(event.target.id))return;if(history.state?.marker===HISTORY_MARKER)recordBrowserRoute(history.state,{replace:true})})}
+function initializeBrowserNavigation(){if(history.state?.marker!==HISTORY_MARKER)recordBrowserRoute({surface:"gateway"},{replace:true});let popLeaveGuard=null;window.addEventListener("popstate",async event=>{if(popLeaveGuard==="ignore"){popLeaveGuard=null;return}const target=event.state;if(!target||target.marker!==HISTORY_MARKER){history.forward();return}if(popLeaveGuard==="leave"){popLeaveGuard=null}else if(hasUnfinishedAssessment()){popLeaveGuard="ignore";setTimeout(()=>{if(popLeaveGuard==="ignore")popLeaveGuard=null},1500);history.forward();if(await askConfirm("التقييم الحالي غير معتمد بعد، لكنه محفوظ كمسودة. هل تريد مغادرة شاشة التقييم؟",{title:"مغادرة شاشة التقييم",confirmLabel:"مغادرة الشاشة",danger:false})){popLeaveGuard="leave";history.back()}return}applyingBrowserHistory=true;try{closeModal();restoreListControls(target.ui);operationMode=target.mode||operationMode;if(target.surface==="admin"){showScreen("");$("#app").classList.remove("hidden");dockColorModeToggle(true);navigate(target.view||"dashboard",{historyMode:"none",ui:target.ui})}else if(target.surface==="committee"){$("#app").classList.add("hidden");showScreen("committeeApp");renderCommitteeStudents();requestAnimationFrame(()=>window.scrollTo(0,target.ui?.scrollY||0))}else{$("#app").classList.add("hidden");showScreen(target.surface==="gateway"?"gatewayScreen":target.screen||"gatewayScreen");requestAnimationFrame(()=>window.scrollTo(0,target.ui?.scrollY||0))}}finally{applyingBrowserHistory=false}});let routeTimer;document.addEventListener("input",event=>{if(!["participantSearch","historySearch","committeeSearch"].includes(event.target.id))return;clearTimeout(routeTimer);routeTimer=setTimeout(()=>{if(history.state?.marker===HISTORY_MARKER)recordBrowserRoute(history.state,{replace:true})},150)});document.addEventListener("change",event=>{if(!["participantFilter","committeeStatusFilter"].includes(event.target.id))return;if(history.state?.marker===HISTORY_MARKER)recordBrowserRoute(history.state,{replace:true})})}
 function showApp(){showScreen("");$("#app").classList.remove("hidden");dockColorModeToggle(true);restoreSidebarState();$("#app").classList.toggle("local-branch-app",operationMode==="local");$("#localModeNotice").classList.toggle("hidden",operationMode!=="local");renderLocalCloudNotices();$("#topCompetitionName").textContent=APP_SECTION==="diwan"?"ديوان الحفاظ — فرع الكورة":state.config.competitionName;$("#todayText").textContent=new Intl.DateTimeFormat("ar-JO",{weekday:"long",day:"numeric",month:"long",year:"numeric",numberingSystem:"latn"}).format(new Date());updateClock();if(!clockTimer)clockTimer=setInterval(updateClock,1000);hydrateSettings();restoreListControls(loadPersistedParticipantFilters());renderAll();const savedRoute=history.state?.marker===HISTORY_MARKER&&history.state.surface==="admin"?history.state:null;navigate(savedRoute?.view||localStorage.getItem(currentViewKey())||"dashboard",{historyMode:savedRoute?"replace":"push",ui:savedRoute?.ui});if(operationMode==="cloud"&&cloudEnabled&&["admin","supervisor"].includes(window.CloudCompetition.context?.profile.role)){setupCloudAdminPanel();startAdminAutoRefresh()}else stopAdminAutoRefresh();if(operationMode==="cloud"&&cloudEnabled&&["admin","supervisor","subAdmin"].includes(window.CloudCompetition.context?.kind)){renderIssueReports();startIssueReportsPoll()}else stopIssueReportsPoll();prewarmQuranData()}
 // شاشة انتظار بملء الشاشة لأي عملية تأخذ ثوانٍ (الدخول، تحميل البيانات، تجهيز الاختبار) — كي لا تبدو الصفحة متجمدة.
 // تظهر بعد مهلة قصيرة فقط (افتراضياً 250ms) حتى لا تومض بالعمليات السريعة؛ فوق النوافذ وتحت رسائل التنبيه.
@@ -891,7 +920,7 @@ async function renderMonitorView(){
   if(!(operationMode==="cloud"&&["admin","supervisor","subAdmin"].includes(window.CloudCompetition.context?.kind))){$("#monitorDetailPanel").innerHTML=`<div class="monitor-empty">المراقبة الحية متاحة فقط لحساب الإدارة الرئيسي أو مشرف المسابقة أو المسؤول الفرعي في وضع فرع الكورة.</div>`;$("#monitorCommitteeList").innerHTML="";return}
   stopMonitorPoll();
   // أول تحميل قد يأخذ ثوانٍ (يحمّل بيانات الديوان أيضاً) — كان صندوق اللجان يبقى فارغاً بلا أي إشارة.
-  const monitorList=$("#monitorCommitteeList");if(monitorList&&!monitorList.children.length)monitorList.innerHTML=`<div class="committee-empty">جارٍ تحميل اللجان…</div>`;
+  const monitorList=$("#monitorCommitteeList");if(monitorList&&!monitorList.children.length)monitorList.innerHTML=`<div class="monitor-skeleton" role="status" aria-label="جارٍ تحميل اللجان"><span></span><span></span><span></span><span></span><small>جارٍ تحميل اللجان…</small></div>`;
   await renderMonitorCommittees();
   monitorPollTimer=setInterval(()=>{if(!document.hidden)renderMonitorCommittees()},4000);
 }
@@ -933,7 +962,7 @@ function renderMonitorDetail(){
   const isDiwan=session.track==="diwan";
   const {participant,draw}=monitorSessionRecord(session);
   if((!participant||!draw)&&isDiwan){panel.innerHTML=`<div class="monitor-empty">اختبار ديوان الحفاظ هذا لمتسابق أُضيف أو سُحب له بعد فتح الصفحة — اضغط «تحديث نتائج اللجان» بصفحة ديوان الحفاظ ثم ارجع هنا.</div>`;return}
-  if(!participant||!draw){panel.innerHTML=`<div class="monitor-empty"><p>تعذر إيجاد بيانات هذا الاختبار — قد تكون بيانات المتسابقين قيد التحديث، حاول لاحقًا.</p><p class="field-help">إذا استمرت المشكلة بعد الانتظار وإعادة فتح الصفحة، غالبًا هذه جلسة معلّقة لمتسابق لم يعد موجودًا (حُذف أو عُدّلت بياناته من مكان آخر). بدأت هذه الجلسة: ${formatDate(session.started_at)}.</p><button type="button" class="secondary-btn danger-compact" id="closeStaleMonitorSession"><i data-lucide="trash-2"></i> إغلاق هذه الجلسة المعلّقة نهائيًا</button></div>`;$("#closeStaleMonitorSession").onclick=async()=>{if(!confirm("إغلاق هذه الجلسة المعلّقة نهائيًا؟ هذا الإجراء لا يمكن التراجع عنه."))return;try{await window.CloudCompetition.deleteParticipantSession(session.participant_id);monitorSessions=monitorSessions.filter(s=>s.id!==session.id);monitorSelectedSessionId=null;renderMonitorDetail();toast("تم إغلاق الجلسة المعلّقة")}catch(error){toast(error.message)}};lucide.createIcons();return}
+  if(!participant||!draw){panel.innerHTML=`<div class="monitor-empty"><p>تعذر إيجاد بيانات هذا الاختبار — قد تكون بيانات المتسابقين قيد التحديث، حاول لاحقًا.</p><p class="field-help">إذا استمرت المشكلة بعد الانتظار وإعادة فتح الصفحة، غالبًا هذه جلسة معلّقة لمتسابق لم يعد موجودًا (حُذف أو عُدّلت بياناته من مكان آخر). بدأت هذه الجلسة: ${formatDate(session.started_at)}.</p><button type="button" class="secondary-btn danger-compact" id="closeStaleMonitorSession"><i data-lucide="trash-2"></i> إغلاق هذه الجلسة المعلّقة نهائيًا</button></div>`;$("#closeStaleMonitorSession").onclick=async()=>{if(!(await askConfirm("إغلاق هذه الجلسة المعلّقة نهائيًا؟ هذا الإجراء لا يمكن التراجع عنه.",{confirmLabel:"إغلاق الجلسة",danger:true})))return;try{await window.CloudCompetition.deleteParticipantSession(session.participant_id);monitorSessions=monitorSessions.filter(s=>s.id!==session.id);monitorSelectedSessionId=null;renderMonitorDetail();toast("تم إغلاق الجلسة المعلّقة")}catch(error){toast(error.message)}};lucide.createIcons();return}
   const hasMember=Boolean(committee?.member_name);
   if(!hasMember)monitorSelectedRole="chairman";
   const draft=session.assessment?.examinerDrafts?.[monitorSelectedRole]||null;
@@ -950,8 +979,10 @@ function monitorPositionHtml(position,drawPosition,index,isCurrent){
   const typeBadges=Object.entries(ASSESSMENT_RULES).filter(([type])=>Number(position[type])>0).map(([type,rule])=>`<span>${rule.label}: ${formatAssessmentNumber(position[type])}</span>`).join("");
   return `<article class="monitor-position-card ${isCurrent?"is-current":""} ${position.completed?"is-done":""}"><div class="monitor-position-head"><span>الموضع ${index+1}${isCurrent?" · الحالي الآن":""}${position.completed?" · مُنهى":""}</span><b>خصم: ${formatAssessmentNumber(deduction)}</b></div><p>${escapeHtml(positionTitle(drawPosition))} · الجزء ${drawPosition.juz} · الصفحة ${drawPosition.page}</p>${typeBadges?`<div class="monitor-position-badges">${typeBadges}</div>`:`<div class="monitor-position-badges empty">لا أخطاء مسجّلة بعد</div>`}</article>`;
 }
-function committeePermissionRowHtml(label,attr,id,checked){return `<label class="permission-row"><span>${label}</span><span class="switch"><input type="checkbox" ${attr}="${id}" ${checked?"checked":""}><span class="switch-slider"></span></span></label>`}
-async function renderCloudCommittees(){try{const canDeleteCommittee=window.CloudCompetition.context?.profile.role==="admin";cloudCommittees=await window.CloudCompetition.listCommittees();if($("#participantsView")?.classList.contains("active-view"))renderParticipants();$("#committeesList").innerHTML=cloudCommittees.length?cloudCommittees.map(committee=>`<div class="committee-row ${committee.active?"":"inactive"}" data-committee-row="${committee.id}"><div class="committee-row-head"><div><b>${escapeHtml(committee.name)}</b><small>${committee.responsible_gender==="أنثى"?"إناث":"ذكور"}</small><small>الرئيس: ${escapeHtml(committee.chairman_name||"—")} · رمز الدخول: ${escapeHtml(committee.login_code||"—")}</small>${committee.member_name?`<small>العضو: ${escapeHtml(committee.member_name)} · رمز الدخول: ${escapeHtml(committee.member_login_code||"—")}</small>`:""}</div><div class="row-actions">${canDeleteCommittee?`<button class="compact-btn" data-send-broadcast="${committee.id}"><i data-lucide="megaphone"></i> رسالة</button>`:""}<button class="compact-btn" data-edit-committee="${committee.id}">تعديل</button>${canDeleteCommittee?`<button class="compact-btn danger-compact" data-delete-committee="${committee.id}" data-committee-name="${escapeAttr(committee.name)}"><i data-lucide="trash-2"></i> حذف</button>`:""}</div></div><div class="committee-permissions">${committeePermissionRowHtml("اللجنة مفعّلة","data-toggle-committee",committee.id,committee.active)}</div><div class="committee-levels-badges">${(committee.level_names||[]).length?committee.level_names.map(name=>`<span>${escapeHtml(name)}</span>`).join(""):`<span>${(committee.levels||[]).sort((a,b)=>a-b).join("، ")} أجزاء</span>`}</div></div>`).join(""):`<div class="committee-empty">لا توجد لجان بعد. أضفها عندما يتحدد توزيع يوم المسابقة.</div>`;$$(`[data-edit-committee]`).forEach(button=>button.onclick=()=>editCommittee(button.dataset.editCommittee));$$(`[data-send-broadcast]`).forEach(button=>button.onclick=()=>openCommitteeBroadcastModal(button.dataset.sendBroadcast));$$(`[data-toggle-committee]`).forEach(input=>input.onchange=async()=>{const enabled=input.checked;input.disabled=true;input.closest(".committee-row").classList.toggle("inactive",!enabled);try{await window.CloudCompetition.setCommitteeActive(input.dataset.toggleCommittee,enabled)}catch(error){input.checked=!enabled;input.closest(".committee-row").classList.toggle("inactive",!input.checked);toast(error.message)}finally{input.disabled=false}});$$(`[data-delete-committee]`).forEach(button=>button.onclick=async()=>{const id=button.dataset.deleteCommittee,name=button.dataset.committeeName;if(!confirm(`حذف لجنة «${name}» نهائياً؟`))return;button.disabled=true;try{await window.CloudCompetition.deleteCommittee(id);await Promise.all([renderCloudCommittees(),renderActivityLog()]);toast(`تم حذف لجنة ${name}`)}catch(error){if(error.message.includes("اختبارات مسجلة")&&confirm(`لجنة «${name}» لديها اختبارات/نتائج مسجلة (على الأرجح بيانات تجريبية). المتابعة ستحذف اللجنة نهائيًا مع كل اختباراتها وسجل نشاطها بشكل لا رجعة فيه. متابعة؟`)){try{await window.CloudCompetition.deleteCommittee(id,true);await Promise.all([renderCloudCommittees(),renderActivityLog()]);toast(`تم حذف لجنة ${name} وكل اختباراتها وسجل نشاطها نهائيًا`)}catch(innerError){toast(innerError.message);button.disabled=false}}else{toast(error.message);button.disabled=false}}});lucide.createIcons()}catch(error){toast(`تعذر تحميل اللجان: ${error.message}`)}}
+// label: نص ثابت، أو [نص التشغيل، نص الإيقاف] فيتبدل الوصف مع حالة المفتاح (لا «مفعّلة» بجانب مفتاح مطفأ).
+function committeePermissionRowHtml(label,attr,id,checked){const pair=Array.isArray(label),text=pair?(checked?label[0]:label[1]):label;return `<label class="permission-row"><span ${pair?`data-state-on="${escapeAttr(label[0])}" data-state-off="${escapeAttr(label[1])}" class="permission-state ${checked?"is-on":"is-off"}"`:""}>${escapeHtml(text)}</span><span class="switch"><input type="checkbox" ${attr}="${id}" ${checked?"checked":""} aria-label="${escapeAttr(pair?label[0]:label)}"><span class="switch-slider"></span></span></label>`}
+function syncPermissionStateLabel(input){const span=input?.closest(".permission-row")?.querySelector("[data-state-on]");if(!span)return;span.textContent=input.checked?span.dataset.stateOn:span.dataset.stateOff;span.classList.toggle("is-on",input.checked);span.classList.toggle("is-off",!input.checked)}
+async function renderCloudCommittees(){try{const canDeleteCommittee=window.CloudCompetition.context?.profile.role==="admin";cloudCommittees=await window.CloudCompetition.listCommittees();if($("#participantsView")?.classList.contains("active-view"))renderParticipants();$("#committeesList").innerHTML=cloudCommittees.length?cloudCommittees.map(committee=>`<div class="committee-row ${committee.active?"":"inactive"}" data-committee-row="${committee.id}"><div class="committee-row-head"><div><b>${escapeHtml(committee.name)}</b><small>${committee.responsible_gender==="أنثى"?"إناث":"ذكور"}</small><small>الرئيس: ${escapeHtml(committee.chairman_name||"—")} · رمز الدخول: ${escapeHtml(committee.login_code||"—")}</small>${committee.member_name?`<small>العضو: ${escapeHtml(committee.member_name)} · رمز الدخول: ${escapeHtml(committee.member_login_code||"—")}</small>`:""}</div><div class="row-actions">${canDeleteCommittee?`<button class="compact-btn" data-send-broadcast="${committee.id}"><i data-lucide="megaphone"></i> رسالة</button>`:""}<button class="compact-btn" data-edit-committee="${committee.id}">تعديل</button>${canDeleteCommittee?`<details class="row-actions-more"><summary class="icon-btn" title="المزيد من الإجراءات" aria-label="المزيد من الإجراءات"><i data-lucide="more-vertical"></i></summary><div class="row-actions-more-list"><button class="compact-btn danger-compact" data-delete-committee="${committee.id}" data-committee-name="${escapeAttr(committee.name)}"><i data-lucide="trash-2"></i> حذف اللجنة</button></div></details>`:""}</div></div><div class="committee-permissions">${committeePermissionRowHtml(["اللجنة نشطة","اللجنة متوقفة"],"data-toggle-committee",committee.id,committee.active)}</div>${APP_SECTION==="diwan"?"":`<div class="committee-levels-badges">${(committee.level_names||[]).length?committee.level_names.map(name=>`<span>${escapeHtml(name)}</span>`).join(""):`<span>${(committee.levels||[]).sort((a,b)=>a-b).join("، ")} أجزاء</span>`}</div>`}</div>`).join(""):`<div class="committee-empty">لا توجد لجان بعد. أضفها عندما يتحدد توزيع يوم المسابقة.</div>`;$$(`[data-edit-committee]`).forEach(button=>button.onclick=()=>editCommittee(button.dataset.editCommittee));$$(`[data-send-broadcast]`).forEach(button=>button.onclick=()=>openCommitteeBroadcastModal(button.dataset.sendBroadcast));$$(`[data-toggle-committee]`).forEach(input=>input.onchange=async()=>{const enabled=input.checked;input.disabled=true;input.closest(".committee-row").classList.toggle("inactive",!enabled);syncPermissionStateLabel(input);try{await window.CloudCompetition.setCommitteeActive(input.dataset.toggleCommittee,enabled)}catch(error){input.checked=!enabled;input.closest(".committee-row").classList.toggle("inactive",!input.checked);syncPermissionStateLabel(input);toast(error.message)}finally{input.disabled=false}});$$(`[data-delete-committee]`).forEach(button=>button.onclick=async()=>{const id=button.dataset.deleteCommittee,name=button.dataset.committeeName;if(!(await askConfirm(`حذف لجنة «${name}» نهائياً؟`,{confirmLabel:"حذف اللجنة",danger:true})))return;button.disabled=true;try{await window.CloudCompetition.deleteCommittee(id);await Promise.all([renderCloudCommittees(),renderActivityLog()]);toast(`تم حذف لجنة ${name}`)}catch(error){if(error.message.includes("اختبارات مسجلة")&&(await askConfirm(`لجنة «${name}» لديها اختبارات/نتائج مسجلة (على الأرجح بيانات تجريبية). المتابعة ستحذف اللجنة نهائيًا مع كل اختباراتها وسجل نشاطها بشكل لا رجعة فيه. متابعة؟`,{confirmLabel:"حذف اللجنة ونتائجها",danger:true}))){try{await window.CloudCompetition.deleteCommittee(id,true);await Promise.all([renderCloudCommittees(),renderActivityLog()]);toast(`تم حذف لجنة ${name} وكل اختباراتها وسجل نشاطها نهائيًا`)}catch(innerError){toast(innerError.message);button.disabled=false}}else{toast(error.message);button.disabled=false}}});lucide.createIcons()}catch(error){toast(`تعذر تحميل اللجان: ${error.message}`)}}
 function openCommitteeBroadcastModal(presetCommitteeId=null){
   const options=`<option value="">كل اللجان</option>`+cloudCommittees.map(c=>`<option value="${c.id}" ${c.id===presetCommitteeId?"selected":""}>${escapeHtml(c.name)}</option>`).join("");
   openModal(`<div class="modal-head"><h2>إرسال رسالة للجان</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><label>الجهة المستهدفة<select id="broadcastTargetCommittee">${options}</select></label><label>نص الرسالة<textarea id="broadcastText" rows="4" maxlength="300" required placeholder="مثال: تبقّى 10 دقائق على وقت الاستراحة"></textarea></label><p class="field-help">تظهر الرسالة 7 ثوانٍ بمنتصف الشاشة عند اللجنة (أو اللجان) المختارة، لأي عضو فاتح الشاشة حالياً.</p></div><div class="modal-actions"><button class="secondary-btn" data-close>إلغاء</button><button id="sendCommitteeBroadcastNow" class="primary-btn"><i data-lucide="send"></i> إرسال</button></div>`,"broadcast-modal");
@@ -1005,12 +1036,13 @@ let scoreComparisonPage=1;
 const SCORE_COMPARISON_PAGE_SIZE=50;
 function renderScoreComparisonTable(){
   const box=$("#scoreComparisonTable");if(!box)return;
+  const deleteAllBtn=$("#deleteAllScoreComparisonBtn");if(deleteAllBtn){deleteAllBtn.disabled=!scoreComparisonRows.length;deleteAllBtn.title=scoreComparisonRows.length?"":"لا توجد سجلات لحذفها"}
   const allRows=filteredScoreComparisonRows();let rows=allRows;
   if(layoutBActive()){const totalPages=Math.max(1,Math.ceil(allRows.length/SCORE_COMPARISON_PAGE_SIZE));scoreComparisonPage=Math.min(Math.max(1,scoreComparisonPage),totalPages);rows=allRows.slice((scoreComparisonPage-1)*SCORE_COMPARISON_PAGE_SIZE,scoreComparisonPage*SCORE_COMPARISON_PAGE_SIZE);renderPagerTabs("scoreComparisonPager",scoreComparisonPage,totalPages,page=>{scoreComparisonPage=page;renderScoreComparisonTable();$("#scoreComparisonPanel")?.scrollIntoView({block:"start"})})}else{const pager=$("#scoreComparisonPager");if(pager)pager.innerHTML=""}
   box.innerHTML=rows.length?rows.map(row=>`<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.committeeName)}</td><td>${row.chairmanScore!=null?formatAssessmentNumber(row.chairmanScore):"—"}</td><td>${row.memberScore!=null?formatAssessmentNumber(row.memberScore):"—"}</td><td>${row.finalScore!=null?formatAssessmentNumber(row.finalScore):"—"}</td><td><button type="button" class="compact-btn danger-compact" data-delete-score-comparison="${row.participantId}" data-name="${escapeAttr(row.name)}"><i data-lucide="trash-2"></i> حذف السجل</button></td></tr>`).join(""):`<tr><td colspan="6" class="table-empty">لا توجد بيانات مطابقة</td></tr>`;
   $$(`[data-delete-score-comparison]`).forEach(button=>button.onclick=async()=>{
     const participantId=button.dataset.deleteScoreComparison,name=button.dataset.name;
-    if(!confirm(`حذف سجل اختبار «${name}» نهائياً؟ سيعود المتسابق إلى حالة بانتظار العلامة، ولا يمكن التراجع عن هذا الإجراء.`))return;
+    if(!(await askConfirm(`حذف سجل اختبار «${name}» نهائياً؟ سيعود المتسابق إلى حالة بانتظار العلامة، ولا يمكن التراجع عن هذا الإجراء.`,{confirmLabel:"حذف السجل",danger:true})))return;
     button.disabled=true;
     try{
       await window.CloudCompetition.deleteParticipantSession(participantId);
@@ -1057,7 +1089,7 @@ async function exportScoreComparison(){
 }
 function resetCommitteeForm(){$("#committeeAccountForm").reset();$("#editingCommitteeId").value="";$("#newCommitteePin").required=true;if($("#newCommitteeMemberCode"))delete $("#newCommitteeMemberCode").dataset.existing;toggleCommitteeMemberFields();$("#committeeSubmitLabel").textContent="إضافة اللجنة";$("#cancelCommitteeEdit").classList.add("hidden");closeSettingsDrawers()}
 let cloudSubAdmins=[];
-async function renderSubAdmins(){try{cloudSubAdmins=await window.CloudCompetition.listSubAdmins();$("#subAdminsList").innerHTML=cloudSubAdmins.length?cloudSubAdmins.map(admin=>`<div class="committee-row ${admin.active?"":"inactive"}"><div><b>${escapeHtml(admin.name)}</b><small>${admin.gender==="أنثى"?"إناث":"ذكور"} · رمز الدخول: ${escapeHtml(admin.login_code||"—")}</small></div><span></span><div class="row-actions"><button class="compact-btn" data-edit-sub-admin="${admin.id}">تعديل</button><button class="compact-btn ${admin.active?"danger-compact":""}" data-toggle-sub-admin="${admin.id}" data-active="${admin.active}">${admin.active?"تعطيل":"تفعيل"}</button><button class="compact-btn danger-compact" data-delete-sub-admin="${admin.id}" data-sub-admin-name="${escapeAttr(admin.name)}"><i data-lucide="trash-2"></i> حذف</button></div></div>`).join(""):`<div class="committee-empty">لا توجد حسابات مسؤول فرعي بعد.</div>`;$$(`[data-edit-sub-admin]`).forEach(button=>button.onclick=()=>editSubAdmin(button.dataset.editSubAdmin));$$(`[data-toggle-sub-admin]`).forEach(button=>button.onclick=async()=>{button.disabled=true;try{const admin=cloudSubAdmins.find(item=>item.id===button.dataset.toggleSubAdmin);await window.CloudCompetition.saveSubAdmin({id:admin.id,name:admin.name,code:admin.login_code,gender:admin.gender,active:button.dataset.active!=="true"});await renderSubAdmins()}catch(error){toast(error.message)}});$$(`[data-delete-sub-admin]`).forEach(button=>button.onclick=async()=>{const name=button.dataset.subAdminName;if(!confirm(`حذف حساب «${name}» نهائياً؟`))return;button.disabled=true;try{await window.CloudCompetition.deleteSubAdmin(button.dataset.deleteSubAdmin);await renderSubAdmins();toast(`تم حذف حساب ${name}`)}catch(error){toast(error.message);button.disabled=false}});lucide.createIcons()}catch(error){toast(`تعذر تحميل حسابات المسؤول الفرعي: ${error.message}`)}}
+async function renderSubAdmins(){try{cloudSubAdmins=await window.CloudCompetition.listSubAdmins();$("#subAdminsList").innerHTML=cloudSubAdmins.length?cloudSubAdmins.map(admin=>`<div class="committee-row ${admin.active?"":"inactive"}"><div><b>${escapeHtml(admin.name)}</b><small>${admin.gender==="أنثى"?"إناث":"ذكور"} · رمز الدخول: ${escapeHtml(admin.login_code||"—")}</small></div><span></span><div class="row-actions"><button class="compact-btn" data-edit-sub-admin="${admin.id}">تعديل</button><button class="compact-btn" data-toggle-sub-admin="${admin.id}" data-active="${admin.active}">${admin.active?"تعطيل":"تفعيل"}</button><details class="row-actions-more"><summary class="icon-btn" title="المزيد من الإجراءات" aria-label="المزيد من الإجراءات"><i data-lucide="more-vertical"></i></summary><div class="row-actions-more-list"><button class="compact-btn danger-compact" data-delete-sub-admin="${admin.id}" data-sub-admin-name="${escapeAttr(admin.name)}"><i data-lucide="trash-2"></i> حذف الحساب</button></div></details></div></div>`).join(""):`<div class="committee-empty">لا توجد حسابات مسؤول فرعي بعد.</div>`;$$(`[data-edit-sub-admin]`).forEach(button=>button.onclick=()=>editSubAdmin(button.dataset.editSubAdmin));$$(`[data-toggle-sub-admin]`).forEach(button=>button.onclick=async()=>{button.disabled=true;try{const admin=cloudSubAdmins.find(item=>item.id===button.dataset.toggleSubAdmin);await window.CloudCompetition.saveSubAdmin({id:admin.id,name:admin.name,code:admin.login_code,gender:admin.gender,active:button.dataset.active!=="true"});await renderSubAdmins()}catch(error){toast(error.message)}});$$(`[data-delete-sub-admin]`).forEach(button=>button.onclick=async()=>{const name=button.dataset.subAdminName;if(!(await askConfirm(`حذف حساب «${name}» نهائياً؟`,{confirmLabel:"حذف الحساب",danger:true})))return;button.disabled=true;try{await window.CloudCompetition.deleteSubAdmin(button.dataset.deleteSubAdmin);await renderSubAdmins();toast(`تم حذف حساب ${name}`)}catch(error){toast(error.message);button.disabled=false}});lucide.createIcons()}catch(error){toast(`تعذر تحميل حسابات المسؤول الفرعي: ${error.message}`)}}
 function resetSubAdminForm(){$("#subAdminAccountForm").reset();$("#editingSubAdminId").value="";$("#newSubAdminPin").required=true;$("#subAdminSubmitLabel").textContent="إضافة الحساب";$("#cancelSubAdminEdit").classList.add("hidden");closeSettingsDrawers()}
 function editSubAdmin(id){const admin=cloudSubAdmins.find(item=>item.id===id);if(!admin)return;$("#editingSubAdminId").value=admin.id;$("#newSubAdminName").value=admin.name;$("#newSubAdminGender").value=admin.gender;$("#newSubAdminCode").value=admin.login_code||"";$("#newSubAdminPin").value="";$("#newSubAdminPin").required=false;$("#subAdminSubmitLabel").textContent="حفظ التعديل";$("#cancelSubAdminEdit").classList.remove("hidden");$("#newSubAdminName").focus();openSettingsDrawer("subAdminDrawer","تعديل حساب مسؤول فرعي")}
 // إدارة الصلاحيات الموسَّعة (للإداري الرئيسي فقط بشاشة الإعدادات) — قائمة فئة (مشرفون/مسؤولون
@@ -1397,7 +1429,7 @@ function renderCommitteeStudents(){enforceWithdrawnZeroScore(state.participants)
 async function cancelCommitteeExam(participantId){
   const participant=state.participants.find(item=>item.id===participantId);
   if(!participant)return toast("المتسابق غير موجود");
-  if(!confirm(`إلغاء اختبار «${participant.name}» الجاري؟ سيُحذف كل ما سُجّل حتى الآن وتعود حالته إلى "جاهز للاختبار".`))return;
+  if(!(await askConfirm(`إلغاء اختبار «${participant.name}» الجاري؟ سيُحذف كل ما سُجّل حتى الآن وتعود حالته إلى "جاهز للاختبار".`,{confirmLabel:"إلغاء الاختبار",danger:true})))return;
   try{
     await window.CloudCompetition.cancelCommitteeSession(participantId);
     // نمسح مفتاحي الرئيس والعضو صراحةً (examinerDraftKey يتضمن الدور) — الإلغاء يجب يمحو كل مسودة بغض النظر مين سجّلها.
@@ -1503,7 +1535,7 @@ function renderAll(){enforceWithdrawnZeroScore(state.participants);renderDashboa
 function isRealExam(entity){return Number.isFinite(entity?.score)&&entity.score>0}
 function passRateOf(list){const examined=list.filter(isRealExam);return examined.length?examined.filter(p=>p.score>=PASS_SCORE).length/examined.length*100:null}
 function formatPct(n){return n==null?"—":`${new Intl.NumberFormat("ar-JO",{maximumFractionDigits:1,numberingSystem:"latn"}).format(n)}%`}
-function renderPassRateRing(ringId,valueId,pct){const ring=$(`#${ringId}`),value=$(`#${valueId}`);if(!ring||!value)return;const empty=pct==null;ring.classList.toggle("is-empty",empty);ring.style.setProperty("--pct",empty?0:Math.max(0,Math.min(100,pct)));value.textContent=empty?"لا يوجد بيانات":formatPct(pct)}
+function renderPassRateRing(ringId,valueId,pct){const ring=$(`#${ringId}`),value=$(`#${valueId}`);if(!ring||!value)return;const empty=pct==null;ring.classList.toggle("is-empty",empty);ring.style.setProperty("--pct",empty?0:Math.max(0,Math.min(100,pct)));value.textContent=empty?"—":formatPct(pct)}
 let dashboardDateFilter=null;
 // "إجمالي المتسابقين" و"منسحبون" أرقام تسجيل/استيراد بلا تاريخ حقيقي فتبقى تراكمية دائماً — أما
 // امتُحن/نجح/رسب فأحداث فعلية (gradedAt) تُفلتَر حسب اليوم المختار عند تفعيله.
@@ -1594,39 +1626,41 @@ function renderHomeSmart(){
     const rows=[...groups.entries()].sort((a,b)=>a[0]==="بدون لجنة"?1:b[0]==="بدون لجنة"?-1:a[0].localeCompare(b[0],"ar",{numeric:true}));
     const passedToday=m.gradedToday.filter(p=>p.score>=PASS_SCORE).length,realToday=m.gradedToday.filter(isRealExam).length;
     mainCard=`<section class="panel home-card home-live" aria-labelledby="homeLiveTitle">
-      <div class="home-card-head"><h3 id="homeLiveTitle"><span class="home-live-dot" aria-hidden="true"></span>يوم الاختبار — متابعة مباشرة</h3>${action("monitor","المراقبة الحية",true)}</div>
+      <div class="home-card-head"><h2 class="h3" id="homeLiveTitle"><span class="home-live-dot" aria-hidden="true"></span>يوم الاختبار — متابعة مباشرة</h2>${action("monitor","المراقبة الحية",true)}</div>
       <div class="home-live-stats"><div><b>${n(m.gradedToday.length)}</b><span>اختُبروا اليوم</span></div><div><b>${n(Math.max(0,m.active.length-m.graded.length))}</b><span>باقي بالدورة</span></div><div><b>${realToday?formatPct(passedToday/realToday*100):"—"}</b><span>نسبة النجاح اليوم</span></div></div>
       <ul class="home-committees">${rows.map(([label,g])=>{const pct=g.total?Math.round(g.done/g.total*100):0;return `<li><span class="home-committee-name">${escapeHtml(label)}</span><span class="home-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${g.total}" aria-valuenow="${g.done}" aria-label="${escapeAttr(label)}"><span style="width:${pct}%"></span></span><small>${n(g.done)}/${n(g.total)}${g.today?` · اليوم ${n(g.today)}`:""}</small></li>`}).join("")||`<li class="home-empty">لا يوجد متسابقون بعد.</li>`}</ul>
     </section>`;
   }else{
     const steps=[];
     steps.push({done:m.all.length>0,icon:"users",title:"المتسابقون",sub:m.all.length?`${n(m.all.length)} متسابق مسجّل`:"لا يوجد متسابقون بعد — استورد ملف Excel أو أضفهم يدوياً",btn:m.all.length?action("participants","عرض"):homeCanUse("#importParticipantsBtn")?action("import","استيراد Excel",true):action("add","متسابق جديد",true)});
-    if(operationMode==="cloud"&&["admin","supervisor"].includes(window.CloudCompetition?.context?.kind)){const activeCommittees=(cloudCommittees||[]).filter(c=>c.active!==false).length;steps.push({done:activeCommittees>0,icon:"users-round",title:"لجان الاختبار",sub:activeCommittees?`${n(activeCommittees)} لجنة مفعّلة`:"لا توجد لجان مفعّلة بعد",btn:action("committees",activeCommittees?"إدارة":"إضافة لجنة",!activeCommittees)})}
+    if(operationMode==="cloud"&&["admin","supervisor"].includes(window.CloudCompetition?.context?.kind)){const activeCommittees=(cloudCommittees||[]).filter(c=>c.active!==false).length;steps.push({done:activeCommittees>0,icon:"users-round",title:"لجان الاختبار",sub:activeCommittees?`${n(activeCommittees)} لجنة نشطة`:"لا توجد لجان نشطة بعد",btn:action("committees",activeCommittees?"إدارة":"إضافة لجنة",!activeCommittees)})}
     steps.push({done:m.active.length>0&&m.drawn.length>=m.active.length,icon:"sparkles",title:"السحب",sub:m.active.length?`${n(m.drawn.length)} من ${n(m.active.length)} تم سحب مواضعهم`:"يبدأ بعد إضافة المتسابقين",btn:action("draw",m.drawn.length<m.active.length&&m.all.length?"إجراء السحب":"عرض",m.all.length>0&&m.drawn.length<m.active.length)});
     if(homeCanUse('.sidebar [data-view="settings"]'))steps.push({done:Boolean(m.countdown.enabled&&EXAM_DATE_RE.test(m.countdown.date||"")),icon:"calendar-clock",title:"موعد الاختبار",sub:m.countdown.enabled&&examDateText?`${examDateText} · العدّاد ظاهر على شاشات الدخول`:"حدّده ليظهر «باقي X أيام» للّجان",btn:action("settings",m.countdown.enabled?"تعديل":"تحديد")});
     const doneCount=steps.filter(s=>s.done).length;
     mainCard=`<section class="panel home-card" aria-labelledby="homeStartTitle">
-      <div class="home-card-head"><h3 id="homeStartTitle">${m.phase===0?"ابدأ الدورة":"تجهيز الدورة"}</h3><small>${n(doneCount)} من ${n(steps.length)} مكتملة</small></div>
+      <div class="home-card-head"><h2 class="h3" id="homeStartTitle">${m.phase===0?"ابدأ الدورة":"تجهيز الدورة"}</h2><small>${n(doneCount)} من ${n(steps.length)} مكتملة</small></div>
       <div class="home-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${doneCount}" aria-label="تقدّم تجهيز الدورة"><span style="width:${steps.length?Math.round(doneCount/steps.length*100):0}%"></span></div>
       <ul class="home-steps">${steps.map(s=>`<li class="home-step${s.done?" is-done":""}"><span class="home-step-icon"><i data-lucide="${s.done?"check":s.icon}"></i></span><span class="home-step-text"><b>${s.title}</b><small>${escapeHtml(s.sub)}</small></span>${s.btn}</li>`).join("")}</ul>
     </section>`;
   }
   const quick=[["add","user-plus","متسابق جديد",homeCanUse("#addParticipantBtn")],["import","file-up","استيراد Excel",homeCanUse("#importParticipantsBtn")],["draw","sparkles","إجراء السحب",true],["export","sheet","النتائج Excel",m.graded.length>0]].filter(q=>q[3]);
   const events=[...(state.draws||[]).filter(d=>d.createdAt).map(d=>({at:d.createdAt,dot:"draw",text:`سحب مواضع: ${d.name||"متسابق"}`})),...(state.participants||[]).filter(p=>p.gradedAt&&Number.isFinite(p.score)&&!p.withdrawn).map(p=>({at:p.gradedAt,dot:p.score>=PASS_SCORE?"pass":"fail",text:`علامة ${p.name}: ${formatNumber(p.score)}`}))].filter(e=>!Number.isNaN(new Date(e.at).getTime())).sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,5);
+  // دورة بلا متسابقين: خطوة تالية واحدة واضحة (بطاقة «ابدأ الدورة») بدل تكرارها بأربعة أماكن وجدار أصفار تحتها.
+  const emptyCycle=!m.all.length;$("#dashboardView")?.classList.toggle("is-empty-cycle",emptyCycle);
   box.innerHTML=`<section class="home-hero">
       <div class="home-hero-text"><span class="home-hero-eyebrow">${escapeHtml(state.config?.competitionName||"المسابقة السنوية")}</span><h1>${greeting}</h1><p>الدورة الآن في مرحلة <b>${phaseNames[m.phase]}</b> — ${escapeHtml(nextStep)}</p></div>
       ${countdownHtml}
     </section>
     <ol class="home-phases" aria-label="مراحل الدورة">${track}</ol>
-    <div class="home-grid">
+    <div class="home-grid${emptyCycle?" is-single":""}">
       ${mainCard}
-      <div class="home-side">
-        ${quick.length?`<section class="panel home-card"><div class="home-card-head"><h3>إجراءات سريعة</h3></div><div class="home-quick">${quick.map(([key,icon,label])=>`<button type="button" class="home-quick-btn" data-home-action="${key}"><span><i data-lucide="${icon}"></i></span>${label}</button>`).join("")}</div></section>`:""}
-        <section class="panel home-card"><div class="home-card-head"><h3>آخر النشاط</h3><button type="button" class="link-btn" data-home-action="history">سجل السحوبات</button></div>
+      ${emptyCycle?"":`<div class="home-side">
+        ${quick.length?`<section class="panel home-card"><div class="home-card-head"><h2 class="h3">إجراءات سريعة</h2></div><div class="home-quick">${quick.map(([key,icon,label])=>`<button type="button" class="home-quick-btn" data-home-action="${key}"><span><i data-lucide="${icon}"></i></span>${label}</button>`).join("")}</div></section>`:""}
+        <section class="panel home-card"><div class="home-card-head"><h2 class="h3">آخر النشاط</h2><button type="button" class="link-btn" data-home-action="history">سجل السحوبات</button></div>
           <ul class="home-feed">${events.map(e=>`<li><span class="home-feed-dot" data-kind="${e.dot}"></span><span class="home-feed-text">${escapeHtml(e.text)}</span><small>${escapeHtml(homeRelativeTime(e.at))}</small></li>`).join("")||`<li class="home-empty">لا يوجد نشاط بعد — يظهر هنا آخر سحب وآخر علامة.</li>`}</ul>
         </section>
-      </div>
-    </div>`;
+      </div>`}
+    </div>${emptyCycle?`<p class="home-empty-stats"><i data-lucide="bar-chart-3"></i> ستظهر الإحصاءات ونسب النجاح هنا بعد تسجيل المتسابقين.</p>`:""}`;
   $$("[data-home-action]",box).forEach(button=>button.addEventListener("click",()=>runHomeAction(button.dataset.homeAction)));
   lucide.createIcons();
 }
@@ -1811,7 +1845,7 @@ function renderParticipants(){
 async function toggleParticipantWithdrawn(participantId,currentlyWithdrawn){
   const participant=state.participants.find(p=>p.id===participantId);if(!participant)return;
   if(!currentlyWithdrawn){
-    if(!confirm(`تسجيل ${participant.name} منسحبًا؟ سيتم تصفير علامته تلقائيًا وإظهاره مكتملاً عند لجنته.`))return;
+    if(!(await askConfirm(`تسجيل ${participant.name} منسحبًا؟ سيتم تصفير علامته تلقائيًا وإظهاره مكتملاً عند لجنته.`,{confirmLabel:"تسجيل الانسحاب",danger:true})))return;
     participant.withdrawn=true;participant.score=0;participant.gradedAt=new Date().toISOString();participant.scoreSource="withdrawn";participant.manualEntryBy=currentActorLabel();participant.assessment=null;delete participant.drRequest;
     saveState();
     committeeSessions=committeeSessions.filter(session=>session.participant_id!==participantId);
@@ -1820,13 +1854,13 @@ async function toggleParticipantWithdrawn(participantId,currentlyWithdrawn){
     renderAll();
     toast(sessionCloseError?`تم تسجيل ${participant.name} منسحبًا، لكن تعذر إنهاء جلسة اختباره الجارية على السيرفر: ${sessionCloseError}`:`تم تسجيل ${participant.name} منسحبًا`);
   }else{
-    if(!confirm(`إلغاء انسحاب ${participant.name}؟ سيعود لحالة بانتظار العلامة.`))return;
+    if(!(await askConfirm(`إلغاء انسحاب ${participant.name}؟ سيعود لحالة بانتظار العلامة.`,{confirmLabel:"إلغاء الانسحاب",danger:false})))return;
     participant.withdrawn=false;delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.manualEntryBy;participant.assessment=null;
     saveState();renderAll();toast(`تم إلغاء انسحاب ${participant.name}`);
   }
 }
 function openRequestDrModal(participantId){const participant=state.participants.find(p=>p.id===participantId);if(!participant)return;openModal(`<div class="modal-head"><h2>طلب تسجيل يدوي (DR)</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p class="field-help"><b>${escapeHtml(participant.name)}</b> — يُستخدم فقط عند تعطل النظام وتحويل الاختبار لورقي. يُرسل الطلب للإدارة الرئيسية للموافقة قبل تسجيل العلامة فعليًا.</p><label>العلامة من 100<input id="drRequestScore" type="number" min="0" max="100" step="0.01" placeholder="مثال: 88"></label></div><div class="modal-actions"><button class="secondary-btn" data-close>إلغاء</button><button id="submitDrRequest" class="primary-btn">إرسال الطلب للإدارة</button></div>`);$("#submitDrRequest").onclick=()=>{const score=Number($("#drRequestScore").value);if(!Number.isFinite(score)||score<0||score>100)return toast("أدخل علامة صحيحة بين 0 و100");participant.drRequest={status:"pending",score:Math.round(score*100)/100,requestedBy:currentActorLabel(),requestedAt:new Date().toISOString()};saveState();closeModal();renderParticipants();toast("تم إرسال الطلب للإدارة، بانتظار الموافقة")}}
-function cancelManualDrScore(participantId){const participant=state.participants.find(p=>p.id===participantId);if(!participant)return;if(!confirm(`إلغاء التسجيل اليدوي لـ ${participant.name}؟ سيعود المتسابق لحالة بانتظار العلامة ويمكن فتح تقييم إلكتروني جديد له.`))return;delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.manualEntryBy;participant.assessment=null;saveState();renderAll();toast("تم إلغاء التسجيل اليدوي، المتسابق بانتظار العلامة من جديد")}
+async function cancelManualDrScore(participantId){const participant=state.participants.find(p=>p.id===participantId);if(!participant)return;if(!(await askConfirm(`إلغاء التسجيل اليدوي لـ ${participant.name}؟ سيعود المتسابق لحالة بانتظار العلامة ويمكن فتح تقييم إلكتروني جديد له.`,{confirmLabel:"إلغاء التسجيل اليدوي",danger:true})))return;delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.manualEntryBy;participant.assessment=null;saveState();renderAll();toast("تم إلغاء التسجيل اليدوي، المتسابق بانتظار العلامة من جديد")}
 function renderDrRequests(){const pending=state.participants.filter(p=>p.drRequest?.status==="pending");$("#drRequestsList").innerHTML=pending.length?pending.map(p=>`<div class="committee-row"><div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.drRequest.requestedBy||"")} · العلامة المطلوبة ${formatAssessmentNumber(p.drRequest.score)} · ${formatDate(p.drRequest.requestedAt)}</small></div><span>${escapeHtml(p.gender||"")}</span><div class="row-actions"><button class="compact-btn" data-approve-dr="${p.id}">موافقة</button><button class="compact-btn danger-compact" data-reject-dr="${p.id}">رفض</button></div></div>`).join(""):`<p class="committee-alerts-empty">لا توجد طلبات حاليًا.</p>`;$$(`[data-approve-dr]`).forEach(button=>button.onclick=()=>{approveDrRequest(button.dataset.approveDr);renderDrRequests();renderParticipants()});$$(`[data-reject-dr]`).forEach(button=>button.onclick=()=>{rejectDrRequest(button.dataset.rejectDr);renderDrRequests();renderParticipants()})}
 function approveDrRequest(participantId){const participant=state.participants.find(p=>p.id===participantId);if(!participant?.drRequest)return;participant.score=participant.drRequest.score;participant.gradedAt=new Date().toISOString();participant.scoreSource="manual";participant.manualEntryBy=participant.drRequest.requestedBy;participant.assessment=null;delete participant.drRequest;saveState();toast(`تم اعتماد علامة ${participant.name} يدويًا`)}
 function rejectDrRequest(participantId){const participant=state.participants.find(p=>p.id===participantId);if(!participant?.drRequest)return;delete participant.drRequest;saveState();toast(`تم رفض طلب ${participant.name}`)}
@@ -1882,7 +1916,7 @@ function openAssignCommitteeModal(participantId){
   const rows=options.length?options.map(c=>`<label class="committee-member-toggle"><input type="radio" name="transferTarget" data-transfer-target="${c.id}"> ${escapeHtml(committeeLabelWithRoles(c))}</label>`).join(""):`<p>لا توجد لجان أخرى متاحة.</p>`;
   const currentInfo=pinnedId?`اللجنة الحالية (نُقل يدويًا): <b>${escapeHtml(currentCommittee?committeeLabelWithRoles(currentCommittee):"—")}</b>`:currentCommittee?`اللجنة الحالية (حسب مستواه الطبيعي): <b>${escapeHtml(committeeLabelWithRoles(currentCommittee))}</b>`:"لم يُنقل يدويًا ولا توجد لجنة مطابقة لمستواه حاليًا.";
   openModal(`<div class="modal-head"><h2>نقل ${escapeHtml(participant.name)}</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p class="field-help">${currentInfo} اختيار لجنة أخرى ينقل المتسابق إليها فورًا ويُخفيه عن لجنته الحالية.</p><div class="committee-member-fields">${rows}</div>${pinnedId?`<button type="button" id="cancelTransferBtn" class="secondary-btn">إلغاء النقل (إعادة لمستواه الأصلي)</button>`:""}</div><div class="modal-actions"><button class="primary-btn" type="button" data-close>تم</button></div>`);
-  const doTransfer=async(committeeId,confirmMessage)=>{if(confirmMessage&&!confirm(confirmMessage))return openAssignCommitteeModal(participantId);try{await window.CloudCompetition.transferParticipant(participantId,committeeId);participant.transferCommitteeId=committeeId||undefined;toast(committeeId?"تم نقل المتسابق":"تم إلغاء النقل")}catch(error){toast(error.message)}openAssignCommitteeModal(participantId)};
+  const doTransfer=async(committeeId,confirmMessage)=>{if(confirmMessage&&!(await askConfirm(confirmMessage,{confirmLabel:"نقل المتسابق",danger:false})))return openAssignCommitteeModal(participantId);try{await window.CloudCompetition.transferParticipant(participantId,committeeId);participant.transferCommitteeId=committeeId||undefined;toast(committeeId?"تم نقل المتسابق":"تم إلغاء النقل")}catch(error){toast(error.message)}openAssignCommitteeModal(participantId)};
   $$(`[data-transfer-target]`).forEach(input=>input.onchange=()=>{const targetId=input.dataset.transferTarget,target=committees.find(c=>c.id===targetId);doTransfer(targetId,`نقل ${participant.name} إلى ${target?committeeLabelWithRoles(target):"اللجنة المختارة"}؟ سيختفي فورًا من لجنته الحالية.`)});
   if($("#cancelTransferBtn"))$("#cancelTransferBtn").onclick=()=>doTransfer(null,"إلغاء نقل المتسابق وإعادته لمستواه الأصلي؟");
 }
@@ -2047,7 +2081,7 @@ function openDiwanJuzPicker(participant,{changeOnly=false}={}){
 async function startDiwanFinalDraw(participant){
   if(!participant)return;
   if(!diwanSerialOf(participant)){toast(DIWAN_SERIAL_MISSING_MESSAGE);return openDiwanParticipantModal(participant)}
-  if(!confirm(`تنفيذ السحب النهائي (١٨ موضعاً من القرآن كاملاً) لـ${participant.name}؟`))return;
+  if(!(await askConfirm(`تنفيذ السحب النهائي (١٨ موضعاً من القرآن كاملاً) لـ${participant.name}؟`,{confirmLabel:"تنفيذ السحب",danger:false})))return;
   try{
     const draw=await makeDiwanFinalDraw(participant);
     participant.parts=Array.from({length:30},(_,i)=>i+1);
@@ -2173,7 +2207,7 @@ async function openDiwanDistributeModal(){
   if(!isDiwanCloudWriter())return toast("التوزيع على اللجان متاح بالوضع السحابي فقط");
   if(!isDiwanCloudStaff()&&!cloudCommittees.length)try{cloudCommittees=await window.CloudCompetition.listCommittees()}catch(error){return toast(error.message)}
   const committees=diwanCommitteesList().filter(c=>c.active!==false&&committeeInSection(c,"diwan")&&c.responsible_gender==="أنثى").sort((a,b)=>(diwanCommitteeNumber(a)-diwanCommitteeNumber(b))||String(a.name).localeCompare(String(b.name),"ar"));
-  if(!committees.length)return toast("لا توجد لجان إناث مفعّلة");
+  if(!committees.length)return toast("لا توجد لجان إناث نشطة");
   // أحدث جلسات اللجان من الخادم قبل الحساب، فلا تُوزَّع متسابقة بدأت أو اعتُمدت للتو.
   try{diwanAdminSessions=applyDiwanResultOverrides(await window.DiwanCompetition.listViewerSessions())}catch(error){return toast(`تعذر تحديث نتائج اللجان: ${error.message}`)}
   const people=diwanDistributableParticipants();
@@ -2194,7 +2228,7 @@ async function runDiwanDistribution(people,committees,{fixed=[]}={}){
   const assignments=plan.flatMap(({committee,members})=>members.map(participant=>({participant,committeeId:committee.id}))).filter(({participant,committeeId})=>participant.transferCommitteeId!==committeeId);
   const summary=plan.map(({committee,members,load})=>`${committee.name}: ${members.length} متسابقة · ${load} موضعاً`).join("\n");
   if(!assignments.length)return toast("التوزيع مطبَّق بالفعل");
-  if(!confirm(`${fixed.length?`توزيع ${people.length} متسابقة جديدة (الموزَّعات يبقين بلجانهن) — المجموع بعد التوزيع`:`توزيع ${people.length} متسابقة`} على ${committees.length} لجان إناث:\n\n${summary}\n\nطالبات كل مركز موزّعات على كل اللجان، والمواضع متساوية قدر الإمكان. سيتغيّر ${assignments.length} متسابقة. تنفيذ؟`))return;
+  if(!(await askConfirm(`${fixed.length?`توزيع ${people.length} متسابقة جديدة (الموزَّعات يبقين بلجانهن) — المجموع بعد التوزيع`:`توزيع ${people.length} متسابقة`} على ${committees.length} لجان إناث:\n\n${summary}\n\nطالبات كل مركز موزّعات على كل اللجان، والمواضع متساوية قدر الإمكان. سيتغيّر ${assignments.length} متسابقة. تنفيذ؟`,{confirmLabel:"تنفيذ التوزيع",danger:false})))return;
   const button=$("#diwanDistributeBtn"),label=button?.innerHTML;if(button)button.disabled=true;
   let done=0;const failed=[];
   for(const {participant,committeeId} of assignments){
@@ -2228,9 +2262,9 @@ async function toggleDiwanParticipantWithdrawn(participant){
     const promoDraw=participant.lastGradedDrawId?diwanState.draws.find(d=>d.id===participant.lastGradedDrawId):null;
     const promoPassed=promoDraw&&Number(participant.score)>=diwanPassScoreForDraw(promoDraw)&&!participant.assessment?.incomplete&&session?.status!=="final";
     const rollback=promoPassed&&(promoDraw.noPromotion?Number(promoDraw.stage)===participant.stage&&Number(promoDraw.stage)<4&&!draw:participant.stage>1&&Number(promoDraw.stage)===participant.stage-1)?promoDraw:null;
-    if(!confirm(`تسجيل ${participant.name} منسحبًا؟ ستصبح علامته صفرًا ويظهر منسحبًا عند اللجان، وتُلغى أجزاؤه الحالية${draw&&session?.status!=="final"?" وسحبه":""}.${rollback?(rollback.noPromotion?`
+    if(!(await askConfirm(`تسجيل ${participant.name} منسحبًا؟ ستصبح علامته صفرًا ويظهر منسحبًا عند اللجان، وتُلغى أجزاؤه الحالية${draw&&session?.status!=="final"?" وسحبه":""}.${rollback?(rollback.noPromotion?`
 وستُلغى الأجزاء التي حُسبت له بآخر نجاح.`:`
-وسيُلغى انتقاله إلى ${DIWAN_STAGE_LABELS[participant.stage]} ويعود إلى ${DIWAN_STAGE_LABELS[rollback.stage]} منسحبًا.`):""}`))return;
+وسيُلغى انتقاله إلى ${DIWAN_STAGE_LABELS[participant.stage]} ويعود إلى ${DIWAN_STAGE_LABELS[rollback.stage]} منسحبًا.`):""}`,{confirmLabel:"تسجيل الانسحاب",danger:true})))return;
     // نجاح أُلغي بالانسحاب، أو اختبار معتمد بمرحلته الحالية: يُسجَّل الانسحاب على ذلك الاختبار نفسه فتصبح علامته صفراً بالسجل أيضاً.
     const gradedTarget=rollback||(session?.status==="final"?draw:null);
     if(gradedTarget&&diwanAdminSessions.some(x=>x.draw_id===gradedTarget.id&&x.status==="final")){
@@ -2254,7 +2288,7 @@ async function toggleDiwanParticipantWithdrawn(participant){
     renderDiwanParticipants();
     toast(sessionCloseError?`تم تسجيل ${participant.name} منسحبًا، لكن تعذر إنهاء اختباره الجاري على السيرفر: ${sessionCloseError}`:`تم تسجيل ${participant.name} منسحبًا`);
   }else{
-    if(!confirm(`إلغاء انسحاب ${participant.name}؟ يعود لحالته السابقة.`))return;
+    if(!(await askConfirm(`إلغاء انسحاب ${participant.name}؟ يعود لحالته السابقة.`,{confirmLabel:"إلغاء الانسحاب",danger:false})))return;
     const withdrawnAttempt=diwanState.draws.find(d=>d.participantId===participant.id&&d.resultOverride?.withdrawn&&d.id===participant.lastGradedDrawId);
     if(withdrawnAttempt&&!participant.preWithdrawal){participant.withdrawn=false;delete participant.scoreSource;delete participant.manualEntryBy;if(await setDiwanAttemptResult(participant,withdrawnAttempt,null))toast(`تم إلغاء انسحاب ${participant.name}`);return}
     const before=participant.preWithdrawal||{};
@@ -2278,7 +2312,7 @@ function openDiwanAssignCommitteeModal(participantId){
   const rows=options.length?options.map(c=>`<label class="committee-member-toggle"><input type="radio" name="diwanTransferTarget" data-diwan-transfer-target="${c.id}"> ${escapeHtml(committeeLabelWithRoles(c))}</label>`).join(""):`<p>لا توجد لجان أخرى متاحة.</p>`;
   const currentInfo=pinnedId?`اللجنة الحالية (نُقل يدويًا): <b>${escapeHtml(currentCommittee?committeeLabelWithRoles(currentCommittee):"—")}</b>`:currentCommittee?`اللجنة الحالية (حسب مرحلته الطبيعية): <b>${escapeHtml(committeeLabelWithRoles(currentCommittee))}</b>`:"لم يُنقل يدويًا ولا توجد لجنة مطابقة لمرحلته حاليًا.";
   openModal(`<div class="modal-head"><h2>نقل ${escapeHtml(participant.name)}</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p class="field-help">${currentInfo} اختيار لجنة أخرى ينقل المتسابق إليها فورًا ويُخفيه عن لجنته الحالية.</p><div class="committee-member-fields">${rows}</div>${pinnedId?`<button type="button" id="cancelDiwanTransferBtn" class="secondary-btn">إلغاء النقل (إعادة لمرحلته الطبيعية)</button>`:""}</div><div class="modal-actions"><button class="primary-btn" type="button" data-close>تم</button></div>`);
-  const doTransfer=async(committeeId,confirmMessage)=>{if(confirmMessage&&!confirm(confirmMessage))return openDiwanAssignCommitteeModal(participantId);try{await window.DiwanCompetition.transferParticipant(participantId,committeeId);participant.transferCommitteeId=committeeId||undefined;toast(committeeId?"تم نقل المتسابق":"تم إلغاء النقل")}catch(error){toast(error.message)}openDiwanAssignCommitteeModal(participantId)};
+  const doTransfer=async(committeeId,confirmMessage)=>{if(confirmMessage&&!(await askConfirm(confirmMessage,{confirmLabel:"نقل المتسابق",danger:false})))return openDiwanAssignCommitteeModal(participantId);try{await window.DiwanCompetition.transferParticipant(participantId,committeeId);participant.transferCommitteeId=committeeId||undefined;toast(committeeId?"تم نقل المتسابق":"تم إلغاء النقل")}catch(error){toast(error.message)}openDiwanAssignCommitteeModal(participantId)};
   $$(`[data-diwan-transfer-target]`).forEach(input=>input.onchange=()=>{const targetId=input.dataset.diwanTransferTarget,target=committees.find(c=>c.id===targetId);doTransfer(targetId,`نقل ${participant.name} إلى ${target?committeeLabelWithRoles(target):"اللجنة المختارة"}؟ سيختفي فورًا من لجنته الحالية.`)});
   if($("#cancelDiwanTransferBtn"))$("#cancelDiwanTransferBtn").onclick=()=>doTransfer(null,"إلغاء نقل المتسابق وإعادته لمرحلته الطبيعية؟");
 }
@@ -3105,9 +3139,9 @@ function openDiwanAttemptHistory(participant){
   const attemptLabel=draw=>`${DIWAN_STAGE_LABELS[draw.stage]||""} (${formatDate(draw.createdAt)})`;
   const afterChange=async(draw,change)=>{if(await setDiwanAttemptResult(participant,draw,change)){toast("تم تعديل نتيجة الاختبار");openDiwanAttemptHistory(participant)}};
   $$(`[data-diwan-attempt-edit]`).forEach(button=>button.onclick=()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptEdit)],raw=prompt(`العلامة الجديدة لاختبار ${attemptLabel(draw)} (من 0 إلى 100):`);if(raw==null)return;const score=Number(String(raw).trim());if(!String(raw).trim()||!Number.isFinite(score)||score<0||score>100)return toast("أدخل علامة صحيحة بين 0 و100");afterChange(draw,{score})});
-  $$(`[data-diwan-attempt-withdraw]`).forEach(button=>button.onclick=()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptWithdraw)];if(!confirm(`تسجيل ${participant.name} منسحبًا في اختبار ${attemptLabel(draw)}؟ تصبح علامة هذا الاختبار صفرًا، وإن كان نجح فيه يُلغى انتقاله للمرحلة التالية.`))return;afterChange(draw,{withdrawn:true})});
-  $$(`[data-diwan-attempt-revert]`).forEach(button=>button.onclick=()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptRevert)];if(!confirm(`إلغاء التعديل وإرجاع علامة اللجنة الأصلية لاختبار ${attemptLabel(draw)}؟`))return;afterChange(draw,null)});
-  $$(`[data-diwan-attempt-delete]`).forEach(button=>button.onclick=()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptDelete)];if(!confirm(`حذف اختبار ${attemptLabel(draw)} نهائيًا (السحب ونتيجة اللجنة)؟ إن كان نجح فيه يُلغى انتقاله للمرحلة التالية. لا يمكن التراجع.`))return;afterChange(draw,"delete")});
+  $$(`[data-diwan-attempt-withdraw]`).forEach(button=>button.onclick=async()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptWithdraw)];if(!(await askConfirm(`تسجيل ${participant.name} منسحبًا في اختبار ${attemptLabel(draw)}؟ تصبح علامة هذا الاختبار صفرًا، وإن كان نجح فيه يُلغى انتقاله للمرحلة التالية.`,{confirmLabel:"تسجيل الانسحاب",danger:true})))return;afterChange(draw,{withdrawn:true})});
+  $$(`[data-diwan-attempt-revert]`).forEach(button=>button.onclick=async()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptRevert)];if(!(await askConfirm(`إلغاء التعديل وإرجاع علامة اللجنة الأصلية لاختبار ${attemptLabel(draw)}؟`,{confirmLabel:"إرجاع علامة اللجنة",danger:true})))return;afterChange(draw,null)});
+  $$(`[data-diwan-attempt-delete]`).forEach(button=>button.onclick=async()=>{const draw=drawsForParticipant[Number(button.dataset.diwanAttemptDelete)];if(!(await askConfirm(`حذف اختبار ${attemptLabel(draw)} نهائيًا (السحب ونتيجة اللجنة)؟ إن كان نجح فيه يُلغى انتقاله للمرحلة التالية. لا يمكن التراجع.`,{confirmLabel:"حذف الاختبار",danger:true})))return;afterChange(draw,"delete")});
   lucide.createIcons();
 }
 // اللجنة الفعلية التي امتحنت المشارك (لجنته وقت الاعتماد، من نفس assessment.committee التي
@@ -3295,9 +3329,9 @@ function openDiwanMoveStageModal(participantId){
     closeModal();renderDiwanParticipants();toast(`${participant.name}: ${plan.label}`);
   };
 }
-function confirmUnenrollDiwanParticipant(participantId){
+async function confirmUnenrollDiwanParticipant(participantId){
   const participant=diwanState.participants.find(p=>p.id===participantId);if(!participant)return;
-  if(!confirm(`إزالة ${participant.name} من ${DIWAN_STAGE_LABELS[diwanStageOf(participant)]} فقط؟\nلا يُحذف المتسابق ولا بياناته ولا نتائجه ولا سجل اختباراته — ويمكن إعادة تسجيله لاحقاً من «نقل / إعادة تسجيل».`))return;
+  if(!(await askConfirm(`إزالة ${participant.name} من ${DIWAN_STAGE_LABELS[diwanStageOf(participant)]} فقط؟\nلا يُحذف المتسابق ولا بياناته ولا نتائجه ولا سجل اختباراته — ويمكن إعادة تسجيله لاحقاً من «نقل / إعادة تسجيل».`,{confirmLabel:"إزالة من المرحلة",danger:true})))return;
   if(unenrollDiwanParticipant(participant)){closeModal();renderDiwanParticipants();toast(`تمت إزالة ${participant.name} من الاختبار الحالي`)}
 }
 // قائمة اختيار متعدد (Multi Select) بمربعات اختيار داخل <details> — options: [[key,label,count]].
@@ -3322,11 +3356,13 @@ function diwanRegistryStatusKey(p){return p.certified?"certified":p.unenrolled?"
 function diwanRegistryStatusText(p){
   const key=diwanRegistryStatusKey(p);
   if(key==="failed")return p.assessment?.incomplete?"غير مكتمل":Number.isFinite(p.score)?`راسب · ${formatAssessmentNumber(p.score)}`:"راسب";
-  if(key==="withdrawn")return "منسحب · 0";
+  if(key==="withdrawn")return "منسحب";
   if(key==="certified")return Number.isFinite(p.score)?`حافظ معتمد · ${formatAssessmentNumber(p.score)}`:"حافظ معتمد";
   return (DIWAN_REGISTRY_STATUS_OPTIONS.find(([k])=>k===key)||[key,key])[1];
 }
-function diwanStatusClass(key){return key==="certified"||key==="passed"?"completed":key==="failed"||key==="withdrawn"?"failed":key==="no_draw"||key==="unenrolled"?"not-drawn":"drawn"}
+// لون لكل معنى (طلب الإدارة 2026-12-10): الانتظار ليس رسوباً. الأحمر للرسوب وحده.
+function diwanStatusClass(key){return "diwan-st "+(key==="certified"||key==="passed"?"st-passed":key==="failed"?"st-failed":key==="withdrawn"||key==="unenrolled"?"st-off":key==="in_progress"?"st-progress":key==="pending"||key==="ready"?"st-ready":"st-waiting")}
+let diwanStudentsPage=1;const DIWAN_STUDENTS_PAGE_SIZE=50;
 function renderDiwanStudents(){
   const table=$("#diwanStudentsTable");if(!table)return;
   const query=normalizeDigits($("#diwanStudentsSearch")?.value||"").trim().toLowerCase();
@@ -3340,9 +3376,12 @@ function renderDiwanStudents(){
   renderDiwanMultiFilter($("#diwanStudentsStatusMulti"),DIWAN_REGISTRY_STATUS_OPTIONS.map(([key,label])=>[key,label,statusCounts.get(key)||0]),diwanStudentsStatusSelection,"الحالة");
   const list=all.filter(p=>matchQuery(p)&&byStage(p)&&byStatus(p)).sort((a,b)=>(diwanSeatNumber(a)-diwanSeatNumber(b))||String(a.seat||"").localeCompare(String(b.seat||""),"ar"));
   const attempts=new Map();diwanState.draws.forEach(d=>attempts.set(d.participantId,(attempts.get(d.participantId)||0)+1));
-  const LIMIT=500,shown=list.slice(0,LIMIT);
+  // صفحات من 50 (مثل جداول السنوية) بدل عرض الكل بصفحة واحدة طويلة.
+  const totalPages=Math.max(1,Math.ceil(list.length/DIWAN_STUDENTS_PAGE_SIZE));diwanStudentsPage=Math.min(Math.max(1,diwanStudentsPage),totalPages);
+  const LIMIT=Infinity,shown=list.slice((diwanStudentsPage-1)*DIWAN_STUDENTS_PAGE_SIZE,diwanStudentsPage*DIWAN_STUDENTS_PAGE_SIZE);
+  renderPagerTabs("diwanStudentsPager",diwanStudentsPage,totalPages,page=>{diwanStudentsPage=page;renderDiwanStudents();$(".diwan-registry-table")?.scrollIntoView({block:"start"})});
   const count=$("#diwanStudentsCount");if(count)count.textContent=list.length===all.length?`${formatNumber(list.length)} متسابق`:`${formatNumber(list.length)} من ${formatNumber(all.length)} متسابق`;
-  table.innerHTML=shown.length?shown.map(p=>`<tr class="diwan-registry-row" data-diwan-profile="${p.id}" tabindex="0"><td><strong>${escapeHtml(p.seat||"—")}</strong></td><td><span class="diwan-registry-name">${escapeHtml(p.name)}</span></td><td>${escapeHtml(diwanSerialOf(p)||"—")}</td><td>${escapeHtml(diwanRegistryStageText(p))}</td><td><span class="state ${diwanStatusClass(diwanRegistryStatusKey(p))}">${escapeHtml(diwanRegistryStatusText(p))}</span></td><td>${formatNumber(attempts.get(p.id)||0)}</td></tr>`).join("")+(list.length>LIMIT?`<tr><td colspan="6" class="table-empty">يُعرض أول ${formatNumber(LIMIT)} — استخدم البحث أو الفلاتر لتضييق النتائج</td></tr>`:""):`<tr><td class="table-empty" colspan="6">${all.length?"لا توجد نتائج مطابقة":"لا يوجد متسابقون بعد — أضفهم أو استورد ملف Excel"}</td></tr>`;
+  table.innerHTML=shown.length?shown.map(p=>`<tr class="diwan-registry-row" data-diwan-profile="${p.id}" tabindex="0"><td data-label="رقم الجلوس"><strong>${escapeHtml(p.seat||"—")}</strong></td><td data-label="الاسم" class="dr-name"><span class="diwan-registry-name">${escapeHtml(p.name)}</span></td><td data-label="الرقم التسلسلي">${escapeHtml(diwanSerialOf(p)||"—")}</td><td data-label="الاختبار الحالي" class="dr-stage">${escapeHtml(diwanRegistryStageText(p))}</td><td data-label="الحالة" class="dr-status"><span class="state ${diwanStatusClass(diwanRegistryStatusKey(p))}">${escapeHtml(diwanRegistryStatusText(p))}</span></td><td data-label="المحاولات">${formatNumber(attempts.get(p.id)||0)}</td></tr>`).join("")+(list.length>LIMIT?`<tr><td colspan="6" class="table-empty">يُعرض أول ${formatNumber(LIMIT)} — استخدم البحث أو الفلاتر لتضييق النتائج</td></tr>`:""):`<tr><td class="table-empty" colspan="6">${all.length?"لا توجد نتائج مطابقة":"لا يوجد متسابقون بعد — أضفهم أو استورد ملف Excel"}</td></tr>`;
   $$("#diwanStudentsTable tr[data-diwan-profile]").forEach(row=>{row.onclick=()=>openDiwanStudentProfile(row.dataset.diwanProfile);row.onkeydown=event=>{if(event.key==="Enter")openDiwanStudentProfile(row.dataset.diwanProfile)}});
 }
 // محاولات المتسابق بترتيب زمني من السجل الدائم (السحوبات + نتائج اللجان)، ثم تسجيله الحالي إن لم يُسحب له بعد.
@@ -3454,10 +3493,15 @@ window.mergeDiwanRounds=mergeDiwanRounds;
 // الانسحابات في جولة: كل من انسحبت خلالها (تاريخ انسحابها gradedAt ضمن الجولة) أو سُجّل انسحابها على اختبار اعتُمد فيها.
 function diwanRoundWithdrawals(round){const ids=new Set();diwanState.participants.forEach(p=>{if(p.withdrawn&&p.scoreSource==="withdrawn"&&diwanInRound(round,p.gradedAt))ids.add(p.id)});diwanRoundSessions(round).forEach(s=>{if(s.assessment?.withdrawn)ids.add(s.participant_id)});return ids.size}
 // إلغاء جولة بدأت بالخطأ: مسموح فقط ما دام لم تُعتمد فيها أي نتيجة. تُعلَّم «ملغاة» (لا تُحذف) كي لا يعيدها دمج جهاز آخر.
-function confirmCancelDiwanRound(){
+async function confirmCancelDiwanRound(){
   const round=diwanOpenRound();if(!round)return;
   if(diwanRoundSessions(round).length)return toast("لا يمكن إلغاء جولة اعتُمدت فيها نتائج — يمكن إغلاقها");
-  if(!confirm(`إلغاء «${round.name}»؟ تُلغى الجولة نفسها فقط، ولا يتغير شيء من بيانات الطالبات أو أجزائهن.`))return;
+  if(!(await askConfirm(`إلغاء «${round.name}»؟ تُلغى الجولة نفسها فقط، ولا يتغير شيء من بيانات الطالبات أو أجزائهن.`,{confirmLabel:"إلغاء الجولة",danger:true})))return;
+  cancelDiwanRound(round);
+}
+// التنفيذ الفعلي لإلغاء الجولة (متزامن) — منفصل عن السؤال حتى يبقى قابلاً للاختبار مباشرة.
+function cancelDiwanRound(round=diwanOpenRound()){
+  if(!round)return;
   const target=diwanMaterializeRounds().find(r=>r.id===round.id);if(target){target.cancelled=true;target.cancelledAt=new Date().toISOString()}
   saveDiwanState();diwanRoundFilter=null;renderDiwanParticipants();toast(`أُلغيت ${round.name}`);
 }
@@ -3673,7 +3717,7 @@ function renderDiwanParticipants(){
   // و«عرض ←» ظاهرة؛ المنسحبات بطاقة باهتة منفصلة. نفس الوظيفة: الضغط يفتح صفحة المرحلة.
   const stageCounts=[1,2,3,4].map(stage=>stage===4?all.filter(p=>activeOf(p)&&diwanStageOf(p)===4).length:all.filter(p=>activeOf(p)&&!p.certified&&diwanStageOf(p)===stage).length);
   const pathTotal=Math.max(1,stageCounts.reduce((a,b)=>a+b,0));
-  $("#diwanStageBoard").innerHTML=`<div class="diwan-path-head"><span>مسار الطالبات</span></div><div class="diwan-path">`+[1,2,3,4].map((stage,i)=>{
+  $("#diwanStageBoard").innerHTML=`<div class="diwan-path-head"><span>مسار الطالبات</span><small class="field-hint">تنتقل الطالبة إلى الاختبار التالي عند نجاحها: 85 فأكثر، و90 لاختبار الخمسة أجزاء.</small></div><div class="diwan-path">`+[1,2,3,4].map((stage,i)=>{
     const n=stageCounts[i];
     return `${i?`<span class="diwan-path-arrow" aria-hidden="true"><i data-lucide="chevron-left"></i></span>`:""}<button type="button" class="diwan-path-step stage-${stage}" data-open-stage="${stage}"><span class="diwan-path-name">${stage===4?"★ ":""}${escapeHtml(DIWAN_STAGE_LABELS[stage])}</span><b>${formatNumber(n)}</b><span class="diwan-path-bar" aria-hidden="true"><i style="width:${Math.round(n/pathTotal*100)}%"></i></span><span class="diwan-path-open">عرض <i data-lucide="arrow-left"></i></span></button>`;
   }).join("")+(withdrawnCount?`<button type="button" class="diwan-path-out" data-open-stage="1" title="المنسحبات بصفحة الاختبار الأول (فلتر «منسحب»)"><span>منسحبات</span><b>${formatNumber(withdrawnCount)}</b></button>`:"")+`</div>`;
@@ -3975,7 +4019,7 @@ function associationCardHtml(participant,logoSrc="assets/association-logo.png"){
 async function importCsv(event){
   const file=event.target.files[0];if(!file)return;
   try{
-    const includeSpecial=confirm("هل تريد شمل طلاب مستوى 30 والروايات الأخرى؟\nموافق: شملهم — إلغاء: استبعدهم (الموصى به للمسابقة)");
+    const specialChoice=await askDialog({title:"طلاب مستوى 30 والروايات الأخرى",message:"هل تريد شمل طلاب مستوى 30 والروايات الأخرى في هذا الاستيراد؟ الموصى به للمسابقة استبعادهم.",buttons:[{label:"استبعادهم (الموصى به)",value:"exclude",kind:"primary",no:true},{label:"شملهم",value:"include",kind:"secondary",yes:true}]});if(specialChoice===null){event.target.value="";return}const includeSpecial=specialChoice==="include";
     if(!/\.csv$/i.test(file.name))await ensureXlsx();
     const sources=[];
     if(/\.csv$/i.test(file.name)){const text=await file.text();sources.push({matrix:text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(Boolean).map(parseCsvLine)})}
@@ -4077,7 +4121,7 @@ function levelChanged(){const level=Number($("#drawLevel").value);$("#drawQuesti
 function selectedParts(){const participant=state.participants.find(item=>item.id===$("#drawParticipant").value);return participant&&participant.parts?.length===participant.level?[...participant.parts]:[]}
 // تكرار نفس الموضع بين متسابقين مختلفين مقبول — اختيار عشوائي بحت (randomIndex) بلا أي تفضيل حسب سبق الاستخدام.
 function availableForParts(parts,level=null){return candidates.filter(c=>parts.includes(c.juz))}
-function updateAvailability(){const parts=selectedParts(),level=Number($("#drawLevel")?.value)||null,available=availableForParts(parts,level);$("#availableCount").textContent=parts.length?`${formatNumber(available.length)} موضعاً`:"اختر متسابقًا بأجزاء مكتملة"}
+function updateAvailability(){const parts=selectedParts(),level=Number($("#drawLevel")?.value)||null,available=availableForParts(parts,level);const count=$("#availableCount");count.textContent=parts.length?`${formatNumber(available.length)} موضعاً`:"اختر متسابقًا بأجزاء مكتملة";count.classList.toggle("is-empty",!parts.length);const trigger=$("#drawForm .draw-trigger");if(trigger){const name=String($("#drawName")?.value||"").trim(),missing=!name?"اختر متسابقًا أو اكتب اسمه أولاً":!level?"اختر مستوى الحفظ أولاً":!parts.length?"حدّد أجزاء المتسابق أولاً":"";trigger.classList.toggle("is-not-ready",!!missing);trigger.setAttribute("aria-disabled",missing?"true":"false");const hint=trigger.querySelector("small");if(hint){if(!hint.dataset.readyText)hint.dataset.readyText=hint.textContent;hint.textContent=missing||hint.dataset.readyText}}}
 
 async function performDraw(event){
   event.preventDefault();const error=$("#drawError");error.classList.add("hidden");const submit=event.submitter;let submitOriginalHtml=null;if(submit){submitOriginalHtml=submit.innerHTML;submit.disabled=true;submit.textContent="جارٍ تجهيز بيانات القرآن..."}try{await ensureQuranReady()}catch(loadError){if(submit){submit.disabled=false;submit.innerHTML=submitOriginalHtml??"إجراء السحب"}return showDrawError(`تعذر تجهيز بيانات القرآن: ${loadError.message}`)}if(submit){submit.disabled=false;submit.innerHTML=submitOriginalHtml??"إجراء السحب"}const level=Number($("#drawLevel").value),parts=selectedParts(),questionCount=Number($("#drawQuestionCount").value);
@@ -4270,7 +4314,7 @@ function openElectronicAssessment(draw,cloudSession=null,jumpToIndex=null){
 }
 function failurePositionIndex(assessment,passScore=PASS_SCORE){let deduction=0;for(let index=0;index<(assessment?.positions||[]).length;index++){deduction+=calculateAssessment({positions:[assessment.positions[index]]}).totalDeduction;if(100-deduction<passScore)return index}return -1}
 function updateAssessmentSummary(assessment,passScore=PASS_SCORE){const result=calculateAssessment(assessment,passScore),failureIndex=failurePositionIndex(assessment,passScore);$("#assessmentLiveScore").textContent=formatAssessmentNumber(result.score);$("#assessmentLiveScore").className=result.passed?"pass-text":"fail-text";$("#assessmentTotalDeduction").textContent=formatAssessmentNumber(result.totalDeduction);$("#assessmentSummaryRows").innerHTML=Object.entries(ASSESSMENT_RULES).map(([type,rule])=>`<div><span>${rule.label} (${result.totals[type]})</span><b>−${formatAssessmentNumber(result.deductions[type])}</b></div>`).join("");const old=$("#assessmentFailureWarning");if(old)old.remove();if(failureIndex>=0){const chairman=currentExaminerRole()==="chairman";$("#activeAssessmentPosition").insertAdjacentHTML("afterend",`<div id="assessmentFailureWarning" class="assessment-failure-warning"><b>تجاوز المتسابق الحد الأعلى المسموح للنجاح</b><span>وصلت العلامة إلى أقل من ${passScore} عند الموضع ${failureIndex+1}. ${chairman?"يمكنكم إنهاء الاختبار الآن (تُسجَّل علامته «غير مكتمل» مباشرة) أو الاستمرار.":"بانتظار رئيس اللجنة لإنهاء الاختبار."}</span>${chairman?`<button type="button" id="finishFailedAssessment" class="danger-btn">إنهاء الاختبار الآن</button>`:""}</div>`)}}
-async function replaceAssessmentPosition(draw,participant,assessment,index){if((draw.rerolls?.length||0)>=2)return toast("تم استخدام الحد الأقصى لتبديل الموضع (مرتان) لهذا المتسابق");if(!confirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟"))return;const old=draw.positions[index],pool=availableForParts([old.juz],draw.level).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");const replacement=pool[randomIndex(pool.length)],entry=assessment.positions[index];entry.positionChange=(Number(entry.positionChange)||0)+1;entry.changes=entry.changes||[];entry.changes.push({oldPosition:old,newPosition:replacement,committeeName:window.CloudCompetition.context?.committee?.name||"الإدارة",at:new Date().toISOString(),oldAssessmentSnapshot:{memorization:entry.memorization,language:entry.language,tajweed:entry.tajweed,hesitation:entry.hesitation,note:entry.note,completed:entry.completed}});
+async function replaceAssessmentPosition(draw,participant,assessment,index){if((draw.rerolls?.length||0)>=2)return toast("تم استخدام الحد الأقصى لتبديل الموضع (مرتان) لهذا المتسابق");if(!(await askConfirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟",{confirmLabel:"خصم 10 وتغيير الموضع",danger:true})))return;const old=draw.positions[index],pool=availableForParts([old.juz],draw.level).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");const replacement=pool[randomIndex(pool.length)],entry=assessment.positions[index];entry.positionChange=(Number(entry.positionChange)||0)+1;entry.changes=entry.changes||[];entry.changes.push({oldPosition:old,newPosition:replacement,committeeName:window.CloudCompetition.context?.committee?.name||"الإدارة",at:new Date().toISOString(),oldAssessmentSnapshot:{memorization:entry.memorization,language:entry.language,tajweed:entry.tajweed,hesitation:entry.hesitation,note:entry.note,completed:entry.completed}});
   // الموضع الجديد يبدأ تقييماً مستقلاً — الموضع القديم محفوظ بـoldAssessmentSnapshot (لا يُفقد).
   entry.memorization=0;entry.language=0;entry.tajweed=0;entry.hesitation=0;entry.note="";entry.completed=false;
   entry.positionId=replacement.id;draw.positions[index]=replacement;assessment.actions.push({positionId:replacement.id,type:"positionChange",delta:1,at:new Date().toISOString(),oldPositionId:old.id});assessment.updatedAt=new Date().toISOString();if(operationMode==="cloud"&&window.CloudCompetition.context?.kind==="committee")await window.CloudCompetition.replaceCommitteePosition(participant.id,draw.id,index,replacement,assessment);else saveState();draw.rerolls=draw.rerolls||[];draw.rerolls.push({positionIndex:index,at:new Date().toISOString()});saveAssessmentDraft(participant);toast(`تم تغيير الموضع ${index+1} بموضع آخر من الجزء ${old.juz}`)}
@@ -4299,7 +4343,7 @@ function positionHasMarks(entry){return ["memorization","language","tajweed","he
 async function undoAssessmentPositionChange(draw,participant,assessment,index,{remote=null,saveDraft=saveAssessmentDraft,persist=saveState}={}){
   const entry=assessment.positions[index];
   if(!entry?.changes?.length||!((Number(entry.positionChange)||0)>0)){toast("لا يوجد تغيير موضع للتراجع عنه");return false}
-  if(positionHasMarks(entry)&&!confirm("سُجِّلت أخطاء أو ملاحظة على الموضع الجديد، وستُلغى عند الرجوع إلى الموضع السابق. هل تريد المتابعة؟"))return false;
+  if(positionHasMarks(entry)&&!(await askConfirm("سُجِّلت أخطاء أو ملاحظة على الموضع الجديد، وستُلغى عند الرجوع إلى الموضع السابق. هل تريد المتابعة؟",{confirmLabel:"الرجوع للموضع السابق",danger:true})))return false;
   // نعمل على نسخة أولاً: لو رفض الخادم التراجع يبقى كل شيء كما كان تماماً.
   const workingDraw=JSON.parse(JSON.stringify(draw)),working=JSON.parse(JSON.stringify(assessment)),reverted=revertPositionChangeLocally(workingDraw,working,index);
   if(!reverted){toast("لا يوجد تغيير موضع للتراجع عنه");return false}
@@ -4338,7 +4382,7 @@ async function adoptChairmanPositionChange(draw,participant,assessment,index){
 }
 async function endExamNow(draw,participant,assessment){
   if(currentExaminerRole()!=="chairman")return;
-  if(!confirm("سيتم إنهاء الاختبار الآن دون إكمال باقي المواضع، وستُسجَّل علامة المتسابق «غير مكتمل» مباشرة بدل حساب علامة رقمية ودون حاجة لمراجعة أو اعتماد إضافي. هل تريد المتابعة؟"))return;
+  if(!(await askConfirm("سيتم إنهاء الاختبار الآن دون إكمال باقي المواضع، وستُسجَّل علامة المتسابق «غير مكتمل» مباشرة بدل حساب علامة رقمية ودون حاجة لمراجعة أو اعتماد إضافي. هل تريد المتابعة؟",{confirmLabel:"إنهاء الاختبار الآن",danger:true})))return;
   stopMemberPositionSync();
   assessment.positions.forEach(position=>{if(!position.completed)position.completed=true});
   assessment.endedEarly=true;assessment.endedEarlyAt=new Date().toISOString();assessment.incomplete=true;
@@ -4531,7 +4575,7 @@ async function cancelDiwanCommitteeExam(participantId){
   if(!participant)return toast("المتسابق غير موجود");
   const draw=currentDiwanDraw(participant,diwanCommitteeScopedState.draws);
   if(!draw)return toast("لا يوجد اختبار جارٍ لهذا المتسابق");
-  if(!confirm(`إلغاء اختبار «${participant.name}» الجاري؟ سيُحذف كل ما سُجّل حتى الآن وتعود حالته إلى "جاهز للاختبار".`))return;
+  if(!(await askConfirm(`إلغاء اختبار «${participant.name}» الجاري؟ سيُحذف كل ما سُجّل حتى الآن وتعود حالته إلى "جاهز للاختبار".`,{confirmLabel:"إلغاء الاختبار",danger:true})))return;
   try{
     await window.DiwanCompetition.cancelSession(draw.id);
     localStorage.removeItem(`${DIWAN_ASSESSMENT_DRAFT_PREFIX}chairman-${participantId}`);
@@ -4644,7 +4688,7 @@ function openDiwanElectronicAssessment(draw,cloudSession=null,jumpToIndex=null){
 }
 async function replaceDiwanAssessmentPosition(draw,participant,assessment,index){
   if((draw.rerolls?.length||0)>=2)return toast("تم استخدام الحد الأقصى لتبديل الموضع (مرتان) لهذا المتسابق");
-  if(!confirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟"))return;
+  if(!(await askConfirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟",{confirmLabel:"خصم 10 وتغيير الموضع",danger:true})))return;
   const old=draw.positions[index],pool=diwanAvailableForParts([old.juz]).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));
   if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");
   const replacement=pool[randomIndex(pool.length)],entry=assessment.positions[index];
@@ -4690,7 +4734,7 @@ function bindDiwanRecommendationEditor(){
 function readDiwanRecommendationEditor(){return Array.from(document.querySelectorAll("#diwanRecommendationList .diwan-rec-input")).map(input=>input.value.trim()).filter(Boolean).slice(0,DIWAN_RECOMMENDATION_MAX_POINTS)}
 async function endDiwanExamNow(draw,participant,assessment){
   if(currentExaminerRole()!=="chairman")return;
-  if(!confirm("سيتم إنهاء الاختبار الآن دون إكمال باقي المواضع، وستُسجَّل علامة المتسابق «غير مكتمل» مباشرة بدل حساب علامة رقمية. هل تريد المتابعة؟"))return;
+  if(!(await askConfirm("سيتم إنهاء الاختبار الآن دون إكمال باقي المواضع، وستُسجَّل علامة المتسابق «غير مكتمل» مباشرة بدل حساب علامة رقمية. هل تريد المتابعة؟",{confirmLabel:"إنهاء الاختبار الآن",danger:true})))return;
   stopMemberPositionSync();
   openModal(`<div class="modal-head"><div><span class="eyebrow">رئيس اللجنة · ديوان الحفاظ</span><h2>${escapeHtml(participant.name)}</h2><small>إنهاء الاختبار قبل اكتماله</small></div></div><div class="modal-body"><section class="examiner-comparison"><h3>توصية اللجنة</h3><p class="field-help">لا تصدر شهادة لهذه المحاولة. أضف توصية اللجنة كنقاط مرقّمة ثم أنهِ الاختبار.</p>${diwanRecommendationEditorHtml(Array.isArray(assessment.recommendation)?assessment.recommendation:[])}</section></div><div class="modal-actions"><button id="backFromEndDiwan" class="secondary-btn">الرجوع للاختبار</button><button id="confirmEndDiwan" class="primary-btn">إنهاء الاختبار وحفظ التوصية</button></div>`,"examiner-mode-modal assessment-review-modal");
   document.body.classList.add("exam-fullscreen");bindDiwanRecommendationEditor();lucide.createIcons();
@@ -4732,9 +4776,9 @@ async function openDiwanAssessmentReview(draw,participant){
   $("#backToAssessment").onclick=$("#editAssessmentBtn").onclick=()=>openDiwanElectronicAssessment(draw,latest);
   bindDiwanRecommendationEditor();
   $$(`[data-adopted-count]`).forEach(input=>input.addEventListener("input",()=>{const [indexText,type]=input.dataset.adoptedCount.split("|"),index=Number(indexText),position=assessment.positions[index];position.adopted=position.adopted||{};position.adopted[type]=input.value===""?null:Math.max(0,Math.round(Number(input.value))||0);saveDiwanAssessmentDraft(participant);const live=calculateFinalAssessment(assessment,diwanPassScoreForDraw(draw));$("#reviewLiveScore").textContent=formatAssessmentNumber(live.score);$("#reviewLiveOutcome").textContent=live.passed?"ناجح":"راسب";$(".assessment-review-score").classList.toggle("passed",live.passed);$(".assessment-review-score").classList.toggle("failed",!live.passed);$("#diwanRecommendationSection")?.toggleAttribute("hidden",live.passed)}));
-  $("#finalizeAssessmentBtn").onclick=()=>{
+  $("#finalizeAssessmentBtn").onclick=async()=>{
     const recommendation=readDiwanRecommendationEditor(),live=calculateFinalAssessment(assessment,diwanPassScoreForDraw(draw));
-    if(!live.passed&&!recommendation.length&&!confirm("لم تُدخل أي توصية للمتسابق غير الناجح. هل تريد الاعتماد بدون توصية؟"))return;
+    if(!live.passed&&!recommendation.length&&!(await askConfirm("لم تُدخل أي توصية للمتسابق غير الناجح. هل تريد الاعتماد بدون توصية؟",{confirmLabel:"اعتماد بدون توصية",danger:false})))return;
     assessment.recommendation=!live.passed&&recommendation.length?recommendation:null;
     finalizeDiwanElectronicAssessment(draw,participant,live);
   };
@@ -4809,7 +4853,7 @@ function positionTitle(p){return p.endChapter&&p.endChapter!==p.chapter?`${p.cha
 function positionHtml(p,i){return `<article class="position-card"><span class="position-number">${i+1}</span><div><h3>${escapeHtml(positionTitle(p))}</h3><p>الجزء ${p.juz} · ${p.lineCount?`${p.lineCount} أسطر · `:""}${p.words} كلمة · ${p.startKey} إلى ${p.endKey}</p></div><div class="page-number"><span>الصفحة</span><b>${p.page}</b></div></article>`}
 function requestReroll(drawId){const draw=state.draws.find(d=>d.id===drawId);openModal(`<form id="rerollForm"><div class="modal-head"><h2>إعادة سحب موضع</h2><button class="icon-btn" type="button" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><label>الموضع المطلوب تغييره<select id="rerollIndex">${draw.positions.map((p,i)=>`<option value="${i}">${i+1}. ${escapeHtml(positionTitle(p))}</option>`).join("")}</select></label><label>سبب إعادة السحب<textarea id="rerollReason" required rows="3" placeholder="يُحفظ السبب في سجل الدورة"></textarea></label></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>إلغاء</button><button class="primary-btn">تأكيد وإعادة السحب</button></div></form>`);$("#rerollForm").onsubmit=e=>{e.preventDefault();const index=Number($("#rerollIndex").value),old=draw.positions[index],everHeld=new Set([...draw.positions.map(p=>p.id),...(draw.rerolls||[]).map(r=>r.old.id)]),pool=availableForParts([old.juz],draw.level).filter(c=>!everHeld.has(c.id));if(!pool.length)return toast("لا يوجد بديل آخر في هذا الجزء لم يسبق أن أُعطي لهذا المتسابق");const replacement=pool[randomIndex(pool.length)];draw.rerolls.push({old,reason:$("#rerollReason").value.trim(),at:new Date().toISOString()});draw.positions[index]=replacement;const participant=state.participants.find(item=>item.id===draw.participantId);if(participant?.assessment?.drawId===draw.id){participant.assessment.status="draft";delete participant.assessment.result;if(participant.scoreSource==="electronic"){delete participant.score;delete participant.gradedAt;delete participant.scoreSource}}saveState();renderAll();showResult(draw);toast("تم تغيير الموضع وإعادة التقييم الإلكتروني إلى مسودة")}}
 
-function renderHistory(){const query=$("#historySearch").value.trim().toLowerCase();const list=[...state.draws].reverse().filter(d=>`${d.name} ${d.sequence} ${d.verification}`.toLowerCase().includes(query));$("#historyTable").closest(".table-wrap").classList.toggle("is-empty",!list.length);$("#historyTable").innerHTML=list.length?list.map(d=>`<tr><td><strong>${d.sequence.toString().padStart(4,"0")}</strong><small>${d.verification}</small></td><td><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(d.center)}</small></td><td>${d.level} أجزاء</td><td>${d.positions.map(p=>`ج${p.juz}: ${escapeHtml(positionTitle(p))}`).join("<br>")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="compact-btn" data-result="${d.id}"><i data-lucide="eye"></i> عرض</button><button class="icon-btn delete-icon" data-delete-draw="${d.id}" title="حذف السحب"><i data-lucide="trash-2"></i></button></div></td></tr>`).join(""):`<tr><td class="table-empty" colspan="6">لا توجد سحوبات مسجلة</td></tr>`;$$(`[data-result]`).forEach(b=>b.onclick=()=>showResult(state.draws.find(d=>d.id===b.dataset.result)));$$(`[data-delete-draw]`).forEach(b=>b.onclick=()=>confirmDeleteDraw(b.dataset.deleteDraw));lucide.createIcons()}
+function renderHistory(){{const none=!state.draws.length;[["#deleteAllDrawsBtn","لا توجد سحوبات لحذفها"],["#exportHistoryBtn","لا توجد سحوبات لتصديرها"]].forEach(([sel,why])=>{const b=$(sel);if(b){b.disabled=none;b.title=none?why:""}})}const query=$("#historySearch").value.trim().toLowerCase();const list=[...state.draws].reverse().filter(d=>`${d.name} ${d.sequence} ${d.verification}`.toLowerCase().includes(query));$("#historyTable").closest(".table-wrap").classList.toggle("is-empty",!list.length);$("#historyTable").innerHTML=list.length?list.map(d=>`<tr><td><strong>${d.sequence.toString().padStart(4,"0")}</strong><small>${d.verification}</small></td><td><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(d.center)}</small></td><td>${d.level} أجزاء</td><td>${d.positions.map(p=>`ج${p.juz}: ${escapeHtml(positionTitle(p))}`).join("<br>")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="compact-btn" data-result="${d.id}"><i data-lucide="eye"></i> عرض</button><button class="icon-btn delete-icon" data-delete-draw="${d.id}" title="حذف السحب"><i data-lucide="trash-2"></i></button></div></td></tr>`).join(""):`<tr><td class="table-empty" colspan="6">لا توجد سحوبات مسجلة</td></tr>`;$$(`[data-result]`).forEach(b=>b.onclick=()=>showResult(state.draws.find(d=>d.id===b.dataset.result)));$$(`[data-delete-draw]`).forEach(b=>b.onclick=()=>confirmDeleteDraw(b.dataset.deleteDraw));lucide.createIcons()}
 function confirmDeleteDraw(drawId){const draw=state.draws.find(d=>d.id===drawId);if(!draw)return;openModal(`<div class="modal-head"><h2>حذف السحب</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p>هل تريد حذف سحب <b>${escapeHtml(draw.name)}</b> رقم ${draw.sequence.toString().padStart(4,"0")}؟</p><p class="form-error">ستصبح مواضع هذا السحب متاحة من جديد. وإذا كانت لهذا المتسابق علامة أو تقييم فسيُحذف ويعود إلى حالة بانتظار السحب.</p></div><div class="modal-actions"><button class="secondary-btn" data-close>إلغاء</button><button id="deleteDrawNow" class="danger-btn"><i data-lucide="trash-2"></i> حذف السحب</button></div>`);$("#deleteDrawNow").onclick=()=>{state.deletions=state.deletions||[];state.deletions.push({type:"draw",drawId:draw.id,sequence:draw.sequence,name:draw.name,at:new Date().toISOString()});state.draws=state.draws.filter(d=>d.id!==drawId);const participant=state.participants.find(p=>p.id===draw.participantId);if(participant&&!state.draws.some(d=>d.participantId===participant.id)){delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.assessment}saveState();closeModal();renderAll();toast("تم حذف السحب وتقييمه وتحرير مواضعه")}}
 function confirmDeleteAllDraws(){if(!state.draws.length)return toast("لا توجد سحوبات لحذفها");openModal(`<div class="modal-head"><h2>حذف جميع السحوبات</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p>سيتم حذف <b>${state.draws.length} سحباً</b> وإتاحة جميع مواضعها من جديد.</p><p class="form-error">ستُحذف العلامات والتقييمات الإلكترونية ويعود الجميع إلى حالة بانتظار السحب. لن تُحذف أسماء المتسابقين.</p><label>اكتب <b>حذف السحوبات</b> للتأكيد<input id="deleteAllDrawsConfirm" autocomplete="off"></label></div><div class="modal-actions"><button class="secondary-btn" data-close>إلغاء</button><button id="deleteAllDrawsNow" class="danger-btn"><i data-lucide="trash-2"></i> حذف الجميع</button></div>`);$("#deleteAllDrawsNow").onclick=()=>{if($("#deleteAllDrawsConfirm").value.trim()!=="حذف السحوبات")return toast("اكتب عبارة التأكيد كما تظهر");state.deletions=state.deletions||[];state.deletions.push({type:"all-draws",count:state.draws.length,drawIds:state.draws.map(draw=>draw.id),at:new Date().toISOString()});state.draws=[];state.participants.forEach(participant=>{delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.assessment});saveState();closeModal();renderAll();toast("تم حذف جميع السحوبات والتقييمات وإعادة المتسابقين للانتظار")}}
 async function exportHistory(){if(!state.draws.length)return toast("لا توجد سحوبات لتصديرها");try{await ensureXlsx()}catch(error){return toast(error.message)}const rows=state.draws.map(d=>({"رقم السحب":String(d.sequence).padStart(4,"0"),"اسم المتسابق":d.name,"رقم الجلوس":d.seat||"","المركز":d.center,"المستوى":`${d.level} أجزاء`,"أرقام الأجزاء المشاركة":(d.eligibleParts||[]).join("، "),"المواضع المختارة":d.positions.map((p,index)=>`${index+1}. الجزء ${p.juz} - ${positionTitle(p)} - صفحة ${p.page}`).join(" | "),"عدد المواضع":d.positions.length,"التاريخ والوقت":formatDate(d.createdAt),"عدد إعادات السحب":d.rerolls?.length||0,"بصمة التحقق":d.verification}));const workbook=XLSX.utils.book_new(),sheet=XLSX.utils.json_to_sheet(rows);sheet["!cols"]=[{wch:12},{wch:32},{wch:14},{wch:25},{wch:14},{wch:28},{wch:95},{wch:14},{wch:23},{wch:18},{wch:20}];sheet["!views"]=[{rightToLeft:true}];workbook.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(workbook,sheet,"جميع السحوبات");XLSX.writeFile(workbook,`سجل-السحوبات-للجميع-${dateStamp()}.xlsx`);toast("تم تنزيل سجل السحوبات بصيغة Excel")}
@@ -5006,8 +5050,8 @@ function addManagedCenter(name){
   if(state.config.managedCenters.includes(value))return toast("هذا المركز مُضاف مسبقاً");
   state.config.managedCenters.push(value);saveState();renderManagedCenters();toast("تمت إضافة المركز");
 }
-function removeManagedCenter(name){
-  if(!confirm(`حذف مركز "${name}" من القائمة المُدارة؟ يبقى ظاهراً بالقائمة إن كان مستخدَماً حالياً من متسابقين.`))return;
+async function removeManagedCenter(name){
+  if(!(await askConfirm(`حذف مركز "${name}" من القائمة المُدارة؟ يبقى ظاهراً بالقائمة إن كان مستخدَماً حالياً من متسابقين.`,{confirmLabel:"حذف المركز",danger:true})))return;
   state.config.managedCenters=(state.config.managedCenters||[]).filter(c=>c!==name);
   saveState();renderManagedCenters();toast("تم حذف المركز من القائمة المُدارة");
 }
@@ -5129,7 +5173,7 @@ async function collectCloudBackupExtras(){
 async function downloadBackup(){
   let extras={};
   try{extras=await withBusyOverlay("جارٍ تجهيز النسخة الاحتياطية...",collectCloudBackupExtras)}
-  catch(error){if(!confirm(`تعذر جلب بيانات ديوان الحفاظ وجلسات الاختبار من الخادم: ${error.message}\nهل تريد تنزيل نسخة المسابقة السنوية فقط؟`))return}
+  catch(error){if(!(await askConfirm(`تعذر جلب بيانات ديوان الحفاظ وجلسات الاختبار من الخادم: ${error.message}\nهل تريد تنزيل نسخة المسابقة السنوية فقط؟`,{confirmLabel:"المتابعة بدونها",danger:false})))return}
   downloadFile(`نسخة-المسابقة-${dateStamp()}.json`,JSON.stringify({schema:3,exportedAt:new Date().toISOString(),data:state,...extras},null,2),"application/json");
   toast(extras.diwan?`تم تنزيل النسخة: ${state.participants.length} متسابق بالسنوية و${extras.diwan.state.participants.length} بديوان الحفاظ`:"تم تنزيل النسخة الاحتياطية");
 }
@@ -5189,6 +5233,27 @@ function dateStamp(){return new Date().toISOString().slice(0,10)}
 function formatDate(value){return new Intl.DateTimeFormat("ar-JO",{dateStyle:"medium",timeStyle:"short",numberingSystem:"latn"}).format(new Date(value))}
 function formatExamDate(value){return new Intl.DateTimeFormat("ar-JO",{weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",numberingSystem:"latn"}).format(new Date(value))}
 function formatNumber(value){return new Intl.NumberFormat("ar-JO",{numberingSystem:"latn"}).format(value)}
+// نافذة تأكيد داخل المنصة بدل نافذة confirm المتصفح: عربية RTL بهوية المنصة، الزر يسمّي الفعل نفسه،
+// و«تراجع» محايد، وEsc/النقر خارجها = تراجع دائماً (لا يتخذ قراراً على البيانات). تعتمد <dialog> فتظهر
+// فوق أي نافذة مفتوحة (شاشة التقييم نفسها نافذة) وتحبس التركيز تلقائياً.
+// askDialog يعيد value الزر المختار أو null عند التراجع؛ askConfirm يعيد true/false.
+function askDialog({title="تأكيد",message="",buttons=[]}={}){
+  // بيئة بلا <dialog> (اختبارات Node أو متصفح قديم جداً): نرجع لـconfirm الأصلي — موافق = الزر المعلَّم yes (أو الأول)، إلغاء = المعلَّم no (أو تراجع).
+  if(typeof document==="undefined"||typeof document.createElement!=="function"||typeof HTMLDialogElement==="undefined"){const yes=buttons.find(b=>b.yes)||buttons[0],no=buttons.find(b=>b.no);return Promise.resolve(typeof confirm==="function"&&confirm(message)?(yes?yes.value:true):(no?no.value:null))}
+  return new Promise(resolve=>{
+  const dlg=document.createElement("dialog");dlg.className="confirm-dialog";dlg.setAttribute("dir","rtl");
+  const btns=buttons.map((b,i)=>`<button type="button" class="${b.kind==="danger"?"confirm-danger-btn":b.kind==="primary"?"primary-btn":"secondary-btn"}" data-ask-index="${i}">${escapeHtml(b.label)}</button>`).join("");
+  dlg.innerHTML=`<h2 class="confirm-title">${escapeHtml(title)}</h2><p class="confirm-message">${escapeHtml(message)}</p><div class="confirm-actions">${btns}<button type="button" class="text-btn confirm-cancel" data-ask-cancel>تراجع</button></div>`;
+  let done=false;const finish=v=>{if(done)return;done=true;try{dlg.close()}catch(e){}dlg.remove();resolve(v)};
+  dlg.addEventListener("cancel",e=>{e.preventDefault();finish(null)});
+  dlg.addEventListener("click",e=>{if(e.target===dlg)finish(null)});
+  dlg.querySelectorAll("[data-ask-index]").forEach(b=>b.onclick=()=>finish(buttons[Number(b.dataset.askIndex)].value));
+  dlg.querySelector("[data-ask-cancel]").onclick=()=>finish(null);
+  document.body.appendChild(dlg);
+  try{dlg.showModal()}catch(e){dlg.setAttribute("open","")}
+  (dlg.querySelector("[data-ask-cancel]")).focus();
+})}
+async function askConfirm(message,{title="تأكيد الإجراء",confirmLabel="متابعة",danger=true}={}){return (await askDialog({title,message,buttons:[{label:confirmLabel,value:true,kind:danger?"danger":"primary"}]}))===true}
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function escapeAttr(value){return escapeHtml(value)}
 
@@ -5252,8 +5317,8 @@ function openTrialUnlockModal(){
   };
   $("#trialUnlockBtn").onclick=submit;
   // الرمز محلي ومشفّر ولا يمكن استرجاعه: النسيان = إعادة ضبط القسم التجريبي على هذا الجهاز فقط (بيانات تجريبية مؤقتة أصلاً).
-  $("#trialForgotPinBtn").onclick=()=>{
-    if(!confirm("سيتم مسح بيانات القسم التجريبي على هذا الجهاز فقط (المتسابقون التجريبيون والرمز) لتعيين رمز جديد. بيانات المسابقة الحقيقية لا تتأثر. هل تريد المتابعة؟"))return;
+  $("#trialForgotPinBtn").onclick=async()=>{
+    if(!(await askConfirm("سيتم مسح بيانات القسم التجريبي على هذا الجهاز فقط (المتسابقون التجريبيون والرمز) لتعيين رمز جديد. بيانات المسابقة الحقيقية لا تتأثر. هل تريد المتابعة؟",{confirmLabel:"مسح البيانات",danger:true})))return;
     trialState=defaultTrialState();saveTrialState();sessionStorage.removeItem(TRIAL_ACCESS_KEY);
     closeModal();ensureTrialAccessThenRender();
   };
@@ -5271,10 +5336,10 @@ function openTrialParticipantModal(){
     toast(`تمت إضافة ${item.name} إلى "${TRIAL_COMMITTEE_NAME}"`);
   });
 }
-function withdrawTrialParticipant(id){
+async function withdrawTrialParticipant(id){
   const index=trialState.participants.findIndex(p=>p.id===id);if(index<0)return;
   const participant=trialState.participants[index];
-  if(!confirm(`سحب "${participant.name}" من الاختبار التجريبي؟ سيُحذف بكل تفاصيله فوراً.`))return;
+  if(!(await askConfirm(`سحب "${participant.name}" من الاختبار التجريبي؟ سيُحذف بكل تفاصيله فوراً.`,{confirmLabel:"حذف المتسابق",danger:true})))return;
   if(trialExamOpenFor===id){trialWorkingAssessment=null;trialExamOpenFor=null}
   trialState.participants.splice(index,1);
   trialState.withdrawals.push({participantId:participant.id,name:participant.name,at:new Date().toISOString()});
@@ -5403,9 +5468,9 @@ async function openTrialElectronicAssessment(participant){
 }
 // اعتماد العلامة: يحسب النتيجة النهائية ثم يحذف فوراً كل تفصيل السحب/التقييم (أي موضع طُرح، أين
 // أخطأ) ولا يُبقي إلا {name, level, finalGrade} — تنفيذ حرفي لطلب "خلي بس الاسم والمستوى والعلامة".
-function finalizeTrialAssessment(participant){
+async function finalizeTrialAssessment(participant){
   const result=calculateAssessment(trialWorkingAssessment);
-  if(!confirm(`اعتماد العلامة النهائية (${formatAssessmentNumber(result.score)}) لـ${participant.name}؟ سيُحذف تفصيل الأخطاء والمواضع فور الاعتماد، ويبقى الاسم والمستوى والعلامة فقط.`))return;
+  if(!(await askConfirm(`اعتماد العلامة النهائية (${formatAssessmentNumber(result.score)}) لـ${participant.name}؟ سيُحذف تفصيل الأخطاء والمواضع فور الاعتماد، ويبقى الاسم والمستوى والعلامة فقط.`,{confirmLabel:"اعتماد العلامة",danger:false})))return;
   participant.finalGrade=result.score;
   participant.gradedAt=new Date().toISOString();
   participant.status="graded";

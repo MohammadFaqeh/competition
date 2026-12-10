@@ -14,7 +14,7 @@ html.layout-b .menu-btn{display:none}
 html.layout-b .topbar{height:72px;gap:18px}
 html.layout-b .topbar-title{display:flex;flex-direction:column;min-width:0;flex:0 1 auto}
 html.layout-b #topAdminGreeting{display:none}
-html.layout-b .topbar-title h2{order:-1;margin:0;font-family:var(--font-arabic);font-size:11.5px;font-weight:600;color:var(--gold-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+html.layout-b .topbar-title h2{order:-1;margin:0;font-family:var(--font-arabic);font-size:12.5px;font-weight:600;color:var(--gold-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 html.layout-b .top-view-title{display:block;font-family:var(--font-display,inherit);font-size:22px;font-weight:600;line-height:1.25;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.layout-b .topbar-actions{margin-right:0}
 
@@ -23,7 +23,7 @@ html.layout-b .quick-search:focus-within{border-color:var(--gold);box-shadow:0 0
 html.layout-b .quick-search svg{width:18px;height:18px;flex-shrink:0}
 html.layout-b .quick-search input{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;font:inherit;font-size:13px;color:var(--ink)}
 html.layout-b .quick-search input::-webkit-search-cancel-button{display:none}
-html.layout-b .quick-search kbd{font:inherit;font-size:11px;line-height:1.6;border:1px solid var(--control-border);border-radius:6px;padding:0 7px;background:var(--surface);color:var(--muted)}
+html.layout-b .quick-search kbd{font:inherit;font-size:12px;line-height:1.6;border:1px solid var(--control-border);border-radius:6px;padding:0 7px;background:var(--surface);color:var(--muted)}
 
 html.layout-b .top-account-chip{display:inline-flex;align-items:center;gap:8px;padding:3px 3px 3px 12px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink);max-width:190px;flex-shrink:0}
 html.layout-b .top-account-chip b{width:32px;height:32px;border-radius:50%;background:var(--night,var(--green-950));color:var(--copper,#fff);display:grid;place-items:center;font-size:14px;font-weight:700;flex-shrink:0}
@@ -40,7 +40,7 @@ html.layout-b .top-account-chip span{overflow:hidden;text-overflow:ellipsis;whit
   html.layout-b .sidebar nav::-webkit-scrollbar{display:none}
   html.layout-b .sidebar .nav-item,html.layout-b #app.sidebar-collapsed .nav-item{width:72px;height:auto;min-height:58px;flex-shrink:0;padding:8px 2px 7px;flex-direction:column;justify-content:center;gap:4px;border-radius:14px;text-align:center}
   html.layout-b .sidebar .nav-item>span{display:none}
-  html.layout-b .sidebar .nav-item::after{content:attr(data-short);font-size:11px;font-weight:500;line-height:1.3;white-space:nowrap}
+  html.layout-b .sidebar .nav-item::after{content:attr(data-short);font-size:12px;font-weight:500;line-height:1.3;white-space:nowrap}
   html.layout-b .sidebar .nav-item svg{width:22px;height:22px}
   html.layout-b .sidebar .nav-item.active{background:rgba(232,176,106,.14);color:var(--copper,#fff);box-shadow:inset -3px 0 var(--copper,var(--gold))}
   html.layout-b.theme-rose .sidebar .nav-item.active{background:rgba(237,167,193,.14)}
@@ -65,7 +65,7 @@ html.layout-b .top-account-chip span{overflow:hidden;text-overflow:ellipsis;whit
 @media(max-width:780px){
   html.layout-b .topbar{height:62px;min-height:62px;gap:10px}
   html.layout-b .top-view-title{font-size:18px}
-  html.layout-b .topbar-title h2{font-size:10.5px}
+  html.layout-b .topbar-title h2{font-size:12px}
   html.layout-b .quick-search,html.layout-b .date-chip{display:none}
   html.layout-b .topbar-actions{margin-right:auto;gap:8px}
   html.layout-b .quick-search-phone{display:inline-flex}
@@ -77,7 +77,7 @@ html.layout-b .top-account-chip span{overflow:hidden;text-overflow:ellipsis;whit
   html.layout-b .bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;position:fixed;z-index:18;
     left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));
     height:64px;padding:0 4px;border-radius:20px;background:var(--night,var(--green-950));box-shadow:0 12px 30px rgba(10,17,40,.35);border:1px solid rgba(255,255,255,.06)}
-  html.layout-b .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:0;border:0;background:transparent;color:#aab4d4;font:inherit;font-size:10.5px;font-weight:500;line-height:1.3;cursor:pointer}
+  html.layout-b .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:0;border:0;background:transparent;color:#aab4d4;font:inherit;font-size:12px;font-weight:500;line-height:1.3;cursor:pointer}
   html.layout-b .bottom-nav-item svg{width:42px;height:28px;padding:4px 11px;border-radius:10px;box-sizing:border-box;transition:background var(--dur-fast) var(--ease)}
   html.layout-b .bottom-nav-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   html.layout-b .bottom-nav-item.active{color:var(--copper,#fff)}
@@ -107,7 +107,7 @@ html.layout-b .home-countdown>b{min-width:54px;height:48px;padding:0 8px;border-
 html.layout-b .home-countdown.is-today>b{font-size:17px}
 html.layout-b .home-countdown span{display:flex;flex-direction:column;line-height:1.5}
 html.layout-b .home-countdown strong{font-size:14px;color:#fff}
-html.layout-b .home-countdown small{font-size:11.5px;color:#c5cde6}
+html.layout-b .home-countdown small{font-size:12.5px;color:#c5cde6}
 
 html.layout-b .home-phases{list-style:none;margin:0;padding:16px 22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
 html.layout-b .home-phase{display:flex;align-items:center;gap:12px;min-width:0;position:relative}
@@ -115,7 +115,7 @@ html.layout-b .home-phase:not(:last-child)::after{content:"";flex:1;height:2px;b
 html.layout-b .home-phase[data-state="done"]:not(:last-child)::after{background:var(--gold)}
 html.layout-b .home-phase-dot{width:38px;height:38px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;border:1.5px solid var(--control-border);color:var(--muted);background:var(--surface)}
 html.layout-b .home-phase-dot svg{width:18px;height:18px}
-html.layout-b .home-phase[data-state="current"] .home-phase-dot{background:var(--gold);border-color:var(--gold);color:#fff}
+html.layout-b .home-phase[data-state="current"] .home-phase-dot{background:var(--gold);border-color:var(--gold);color:#1b1405}
 html.layout-b .home-phase[data-state="done"] .home-phase-dot{background:var(--gold-soft);border-color:transparent;color:var(--gold-600)}
 html.layout-b .home-phase-text{display:flex;flex-direction:column;min-width:0}
 html.layout-b .home-phase-text b{font-size:14px;color:var(--ink)}
@@ -126,7 +126,8 @@ html.layout-b .home-grid{display:grid;grid-template-columns:minmax(0,1.55fr) min
 html.layout-b .home-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 html.layout-b .home-card{display:flex;flex-direction:column;gap:12px;margin:0;min-width:0}
 html.layout-b .home-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-html.layout-b .home-card-head h3{margin:0;font-family:var(--font-display,inherit);font-size:19px;font-weight:600;display:flex;align-items:center;gap:8px}
+html.layout-b .home-card-head h3,
+html.layout-b .home-card-head h2.h3{margin:0;font-family:var(--font-display,inherit);font-size:19px;font-weight:600;display:flex;align-items:center;gap:8px}
 html.layout-b .home-card-head small{font-size:12px;color:var(--caption)}
 html.layout-b .home-card .link-btn{border:0;background:none;padding:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--gold-600);cursor:pointer}
 html.layout-b .home-card .link-btn:hover{text-decoration:underline}
@@ -154,7 +155,7 @@ html.layout-b .home-quick-btn svg{width:17px;height:17px}
 html.layout-b .home-feed li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line-soft);font-size:13px;min-width:0}
 html.layout-b .home-feed li:first-child{border-top:0}
 html.layout-b .home-feed-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.layout-b .home-feed small{font-size:11.5px;color:var(--caption);white-space:nowrap}
+html.layout-b .home-feed small{font-size:12.5px;color:var(--caption);white-space:nowrap}
 html.layout-b .home-feed-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 html.layout-b .home-feed-dot[data-kind="pass"]{background:#2f9a64}
 html.layout-b .home-feed-dot[data-kind="fail"]{background:var(--red)}
@@ -189,8 +190,8 @@ html.layout-b .home-committees small{font-size:12px;color:var(--caption);white-s
   html.layout-b .home-phase{flex-direction:column;gap:4px;text-align:center}
   html.layout-b .home-phase:not(:last-child)::after{display:none}
   html.layout-b .home-phase-dot{width:30px;height:30px;font-size:13px}
-  html.layout-b .home-phase-text b{font-size:11.5px}
-  html.layout-b .home-phase-text small{font-size:10.5px}
+  html.layout-b .home-phase-text b{font-size:12.5px}
+  html.layout-b .home-phase-text small{font-size:12px}
   html.layout-b .home-step{flex-wrap:wrap;gap:10px;padding:11px}
   html.layout-b .home-step .compact{flex:1 1 100%}
   html.layout-b .home-live-stats b{font-size:21px}
@@ -206,7 +207,7 @@ html.layout-b .home-quick-btn:last-child:nth-child(odd){grid-column:1/-1}
   html.layout-b #participantsView .table-tools .search-box{flex:1 1 calc(100% - 140px);min-width:0;max-width:none}
   html.layout-b #participantsView .filters-toggle{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding-inline:14px;position:relative}
   html.layout-b #participantsView .filters-toggle[aria-expanded="true"]{border-color:var(--gold);color:var(--gold-600)}
-  html.layout-b .filters-badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--gold);color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center;line-height:1}
+  html.layout-b .filters-badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--gold);color:#1b1405;font-size:12px;font-weight:700;display:inline-grid;place-items:center;line-height:1}
   html.layout-b .filters-badge.hidden{display:none}
   html.layout-b #participantsView .table-tools:not(.filters-open) select{display:none}
   html.layout-b #participantsView .table-tools.filters-open select{flex:1 1 calc(50% - 5px);width:auto}
@@ -221,7 +222,7 @@ html.layout-b .home-quick-btn:last-child:nth-child(odd){grid-column:1/-1}
   html.layout-b #participantsView tbody{display:flex;flex-direction:column;gap:10px}
   html.layout-b #participantsView tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
   html.layout-b #participantsView tbody td{display:flex;flex-direction:column;gap:2px;padding:0;border:0;min-width:0;font-size:13px;overflow-wrap:anywhere}
-  html.layout-b #participantsView tbody td::before{font-size:11px;font-weight:600;color:var(--caption)}
+  html.layout-b #participantsView tbody td::before{font-size:12px;font-weight:600;color:var(--caption)}
   html.layout-b #participantsView tbody td:nth-child(1){grid-column:2;grid-row:1;align-items:flex-start}
   html.layout-b #participantsView tbody td:nth-child(1)::before{content:"رقم الجلوس"}
   html.layout-b #participantsView tbody td:nth-child(2){grid-column:1;grid-row:1;font-size:15px}
@@ -261,3 +262,32 @@ html.layout-b .home-quick-btn:last-child:nth-child(odd){grid-column:1/-1}
 html.layout-b .top-account-chip{background:transparent;font-family:inherit;cursor:pointer;transition:border-color var(--dur-fast) var(--ease)}
 html.layout-b .top-account-chip:hover{border-color:var(--gold)}
 html.layout-b .top-account-chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* دورة بلا متسابقين: بطاقة «ابدأ الدورة» وحدها بعرض كامل، والإحصاءات تظهر عند وجود بيانات */
+html.layout-b .home-grid.is-single{grid-template-columns:minmax(0,1fr)}
+html.layout-b #dashboardView.is-empty-cycle .dashboard-date-filter,
+html.layout-b #dashboardView.is-empty-cycle .stats-grid,
+html.layout-b #dashboardView.is-empty-cycle .pass-rate-panel,
+html.layout-b #dashboardView.is-empty-cycle .level-breakdown-panel{display:none}
+html.layout-b .home-empty-stats{display:flex;align-items:center;gap:10px;margin:16px 0 0;padding:14px 18px;border:1px dashed var(--line);border-radius:var(--radius-lg);color:var(--muted);font-size:14px}
+html.layout-b .home-empty-stats svg{width:18px;height:18px;flex:0 0 auto}
+
+/* اقتراحات البحث السريع (setupQuickSuggest في app.js) */
+html.layout-b .quick-search{position:relative}
+html.layout-b .quick-suggest{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:40;margin:0;padding:6px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);max-height:min(60vh,420px);overflow:auto}
+html.layout-b .quick-suggest.hidden{display:none}
+html.layout-b .quick-suggest li{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--radius);cursor:pointer;color:var(--ink)}
+html.layout-b .quick-suggest li svg{width:17px;height:17px;flex:0 0 auto;color:var(--muted)}
+html.layout-b .quick-suggest li span{display:flex;flex-direction:column;min-width:0}
+html.layout-b .quick-suggest li b{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.layout-b .quick-suggest li small{font-size:12px;color:var(--muted)}
+html.layout-b .quick-suggest li:hover,html.layout-b .quick-suggest li.is-active{background:var(--green-50)}
+html.layout-b .quick-suggest li.quick-suggest-empty{cursor:default;color:var(--muted);font-size:13px}
+html.layout-b .quick-suggest li.quick-suggest-empty:hover{background:transparent}
+
+/* أسماء المطوّرين وحقوق النشر: تبقى بشاشات الدخول، وداخل المنصة تظهر بصفحة الإعدادات فقط (كانت ~130px أسفل كل صفحة إدارية) */
+html.layout-b #app>footer,html.layout-b #app footer{display:none}
+html.layout-b #app:has(#settingsView.active-view) footer{display:block}
+/* عنوان الصفحة كان يتكرر: بالشريط العلوي وتحته مباشرة. يبقى بالشريط العلوي ظاهراً، ويبقى h1 للقارئات الصوتية فقط */
+html.layout-b #app .view .page-head h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+html.layout-b #app .view .page-head .eyebrow{display:none}
