@@ -114,3 +114,12 @@ Recorded 2026-12-16 from the owner's answers during the full-site review.
 - **Positions crossing surahs** are allowed, but every drawn position must be complete (never cut short).
 - **Diwan exams require an open round.** Starting a Diwan exam with no open round must be blocked.
 - **Testing accounts:** testing as admin is enough; sub-admin and supervisor accounts do not need separate test passes.
+
+Added 2026-12-16 (owner's answers to the round-2 report):
+
+- **One device per committee code.** A new login with the same code and role logs the old device out (server: `committee_login` in `round2-gender-round-device-reopen.sql`); the old device shows a clear message. Do not switch to "refuse the second login".
+- **Exam timer** has four clear states (ready 20 / counting / paused / time up). Pause keeps the second, resume continues, "من جديد" restarts at 20, "انتهى الوقت" stops and rings the bell. The bell icon rings only.
+- **Chair approval** offers two choices: adopt my own marks, or review the differences and pick mine or the member's per error. Position change is a chair-only action and never counts as a difference.
+- **Correcting an approved grade:** admin, supervisor and sub-admin (own gender) can return an approved annual exam to its committee as a draft (`staff_reopen_exam_session`); the committee fixes it and approves again. The old score is kept in the revisions log. Diwan reopen is not built yet (stage promotion must be undone safely first).
+- **Speed:** the owner prioritises load time. Fonts are local only (no Google Fonts), logos and mushaf pages are served as WebP.
+- **Database changes** are applied by the `Apply database migrations` workflow (newly added `supabase/*.sql` on main) using the repo secret `SUPABASE_ACCESS_TOKEN`; the owner never pastes SQL by hand.
