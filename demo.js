@@ -318,7 +318,8 @@
     const key=position?`${selectedId}-${position.page}`:"none";
     if(key===mushafKey)return;mushafKey=key;
     const fig=$("#demoMushaf");
-    fig.innerHTML=position?`<img src="assets/quran-pages/page-${String(position.page).padStart(3,"0")}.jpg" alt="صفحة المصحف ${position.page}"><figcaption>الموضع الحالي · الصفحة ${position.page}</figcaption>`:`<div class="demo-mushaf-empty">${svg("eye")}<span>تظهر هنا صفحة المصحف للموضع الذي يُقرأ الآن</span></div>`;
+    if(position&&typeof ensureMushafText==="function")ensureMushafText();
+    fig.innerHTML=position?`<div class="quran-text-page"><quran-madina-html page="${position.page}" headless="true" actions="none"></quran-madina-html></div><figcaption>الموضع الحالي · الصفحة ${position.page}</figcaption>`:`<div class="demo-mushaf-empty">${svg("eye")}<span>تظهر هنا صفحة المصحف للموضع الذي يُقرأ الآن</span></div>`;
   }
   function renderAlerts(){
     const list=sim.alerts.slice(0,7);

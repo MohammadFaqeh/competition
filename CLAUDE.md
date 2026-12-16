@@ -24,7 +24,7 @@ A static web application (Arabic, RTL) that runs an oral exam competition end-to
 | `supabase/` | SQL migrations (45 files), run in a strict order — each file often redefines functions from a prior file. The full order isn't fully enumerated anywhere (README's setup list only covers 15 of the 45 files); check file dependencies/git history when order isn't obvious. Also `supabase/functions/` (Edge Functions: `auto-backup`, `password-reset`). |
 | `tests/` | Dependency-free Node tests (`node tests/<name>.test.js`) covering scoring, level matching, Diwan stage logic, sync/race conditions, etc. |
 | `data/quran.json` (+ `quran-data.js`, `quran-lines*.json/js`) | Quran text and per-line layout data, lazy-loaded and cached client-side. |
-| `assets/quran-pages/` | 604 mushaf page images used to render exam positions during live grading. |
+| `vendor/quran-madina-html/` | Renders the mushaf page as text during live grading (Madina 1405H layout, its font and per-juz data, loaded on demand). Replaced the 604 page images (removed 2026-12-16). |
 | `vendor/` | Locally vendored third-party libraries (Supabase JS client, Lucide icons, SheetJS/xlsx, jsPDF, html2canvas) — no CDN, so the app works offline. |
 
 ## 3. Development rules
@@ -121,5 +121,7 @@ Added 2026-12-16 (owner's answers to the round-2 report):
 - **Exam timer** has four clear states (ready 20 / counting / paused / time up). Pause keeps the second, resume continues, "من جديد" restarts at 20, "انتهى الوقت" stops and rings the bell. The bell icon rings only.
 - **Chair approval** offers two choices: adopt my own marks, or review the differences and pick mine or the member's per error. Position change is a chair-only action and never counts as a difference.
 - **Correcting an approved grade:** admin, supervisor and sub-admin (own gender) can return an approved annual exam to its committee as a draft (`staff_reopen_exam_session`); the committee fixes it and approves again. The old score is kept in the revisions log. Diwan reopen is not built yet (stage promotion must be undone safely first).
-- **Speed:** the owner prioritises load time. Fonts are local only (no Google Fonts), logos and mushaf pages are served as WebP.
+- **Speed:** the owner prioritises load time. Fonts are local only (no Google Fonts), logos are served as WebP.
+- **Mushaf as text, no images** (2026-12-16): the exam shows the page as text (`vendor/quran-madina-html`, Madina 1405H layout, same pages and lines as the former images on 601 of 604 pages). The 604 page images were removed; do not bring them back.
+- **Formal Arabic on the site** (settled, repeated many times): every text added to the UI or to server messages is in proper فصحى, never dialect. Dialect is only for chat with the owner.
 - **Database changes** are applied by the `Apply database migrations` workflow (newly added `supabase/*.sql` on main) using the repo secret `SUPABASE_ACCESS_TOKEN`; the owner never pastes SQL by hand.

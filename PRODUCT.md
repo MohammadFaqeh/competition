@@ -33,7 +33,7 @@ Exam days with many committees in parallel; weak mosque/centre Wi-Fi is common *
 - Owner's stated wish: a modern, dynamic, animated, illustrated, truly mobile-native experience instead of the current "classic" one.
 
 ## Evidence on Hand
-Real mushaf page images (`assets/quran-pages/`), Quran text data, real association and Diwan logos. No testimonials or statistics may be invented.
+The mushaf page rendered as text (`vendor/quran-madina-html`), Quran text data, real association and Diwan logos. No testimonials or statistics may be invented.
 
 ## Product Principles
 1. The recitation comes first: nothing on screen may compete with the mushaf page or slow the committee's tap.

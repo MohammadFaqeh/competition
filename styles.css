@@ -1043,10 +1043,14 @@ body.exam-fullscreen .examiner-mode-modal{width:100%;max-width:none;height:100dv
 .quran-split-image{position:relative;background:var(--surface)}
 .quran-zoom-scroll{overflow:auto}.quran-split-viewer.is-zoomed .quran-zoom-scroll{max-height:calc(100dvh - 210px)}
 .quran-split-image{width:calc(var(--qz,1)*100%)}
-.quran-split-image img{display:block;width:100%;height:auto}
-.quran-split-viewer.is-crop .quran-split-image{aspect-ratio:var(--crop-ar);overflow:hidden}.quran-split-viewer.is-crop .quran-split-image img{position:absolute;inset-inline:0;top:var(--crop-top)}.quran-split-viewer.is-crop .quran-line-highlight{display:none}
+/* المصحف نصًّا (quran-madina-html، طبعة 1405هـ): ورقة فاتحة ثابتة في الوضعين، والخط يتناسب مع عرض العمود. */
+.quran-text-viewer{--mushaf-highlight:rgba(245,190,35,.38)}
+.quran-text-page{container-type:inline-size;background:#fffdf5;color:#1c1a14;padding:12px 0 14px;min-height:120px}
+.quran-text-page quran-madina-html{display:block!important;width:auto!important;font-size:calc(100cqw / 16.9)!important;background:transparent;color:#1c1a14;--qmh-background:transparent;border-radius:0;overflow:visible}
+.quran-text-page quran-madina-html:not(:defined){display:block;min-height:60cqw}
+.quran-text-page quran-madina-html-line{margin-right:0}
+.quran-text-viewer.is-crop .quran-text-page{min-height:0}
 .quran-split-toolbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px;border-top:1px solid var(--line);flex-wrap:wrap}.quran-split-toolbar .icon-btn{width:30px;height:30px;font-size:18px;font-weight:800}.quran-split-toolbar small{min-width:42px;text-align:center;font-weight:800;color:var(--green-800)}
-.quran-line-highlight{position:absolute;z-index:2;inset-inline:7%;top:var(--highlight-top);height:var(--highlight-height);background:rgba(245,190,35,.30);border:2px solid rgba(166,112,0,.65);border-radius:4px;pointer-events:none}
 .quran-split-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .quran-split-pager{display:flex;align-items:center;gap:8px}
 .quran-split-pager .icon-btn{width:30px;height:30px}
@@ -1676,7 +1680,6 @@ html.theme-dark #demoView{--demo-pass:#86dfb3;--demo-fail:#e8a3a3;--demo-warn:#e
 .demo-pos-flag:empty{display:none}
 .demo-pos-more{margin:2px 0 0;padding:8px 12px;border:1px dashed var(--line);border-radius:var(--radius-sm);color:var(--muted);font-size:11px;text-align:center}
 .demo-mushaf{margin:0;position:sticky;top:90px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--canvas)}
-.demo-mushaf img{display:block;width:100%;height:auto}
 .demo-mushaf figcaption{padding:7px 10px;font-size:11px;font-weight:700;color:var(--green-700);text-align:center;border-top:1px solid var(--line)}
 .demo-mushaf-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:50px 16px;text-align:center;color:var(--muted);font-size:11.5px}
 .demo-idle-result{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--canvas);font-size:12px}
