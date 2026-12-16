@@ -2295,6 +2295,12 @@ html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[a
   .exam-split-panel .exam-action-add{min-height:50px}
   .exam-split-quran .quran-zoom-scroll{max-height:28dvh}
 }
+/* اللابتوب في «قص الأسطر فقط»: يُسمح بتصغير الخط حتى 16px عند الحاجة فقط ليظهر الموضع كله (مواضع جزء عمّ متعددة السور). */
+@media(min-width:901px){
+  .exam-split-quran .quran-text-viewer.is-crop .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(16px * var(--qz,1), (100dvh - 306px) * var(--qz,1) / (var(--mushaf-rows) * 1.85)))!important}
+}
+/* «قص الأسطر فقط»: سطرا اسم السورة والبسملة أصغر قليلًا حتى تتسع مواضع جزء عمّ التي تجمع عدة سور. */
+.quran-text-viewer.is-crop quran-madina-html-line:has(.quran-madina-html-sura-start,[class*="-000"]){font-size:.72em!important}
 /* الهاتف في «قص الأسطر فقط»: يُصغَّر الخط بقدر ما يلزم ليظهر الموضع كله داخل الصندوق دون تمرير (بحد أدنى مقروء). */
 @media(max-width:520px){
   .exam-split-quran .quran-text-viewer.is-crop .quran-zoom-scroll{max-height:clamp(34dvh, var(--mushaf-crop-rows,9) * 15px * var(--qz,1) * 2.05 + 16px, 46dvh)}

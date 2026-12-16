@@ -125,3 +125,9 @@ Added 2026-12-16 (owner's answers to the round-2 report):
 - **Mushaf as text, no images** (2026-12-16): the exam shows the page as text (`vendor/quran-madina-html`, Madina 1405H layout, same pages and lines as the former images on 601 of 604 pages). The 604 page images were removed; do not bring them back.
 - **Formal Arabic on the site** (settled, repeated many times): every text added to the UI or to server messages is in proper فصحى, never dialect. Dialect is only for chat with the owner.
 - **Database changes** are applied by the `Apply database migrations` workflow (newly added `supabase/*.sql` on main) using the repo secret `SUPABASE_ACCESS_TOKEN`; the owner never pastes SQL by hand.
+
+Added 2026-12-16 (positions):
+
+- **Never drawn:** the Fatiha and the first five verses of al-Baqara (`EXCLUDED_POSITION_VERSES`). Applies to the competition, Diwan and the trial section (they share `candidates`).
+- **Juz Amma (30):** a short surah is never split; it is drawn whole or not at all. The owner said "4–5 lines or less"; the team proposed applying it to every surah of 9 lines or fewer (one position), because the 5-line limit left half-surah starts in القارعة/الليل/العلق — awaiting the owner's confirmation (`SHORT_SURAH_MAX_LINES`). Positions in juz 30 are split optimally (`splitJuzAmma`) so they start at surah starts, 5–12 lines each, no verse left out.
+- **Exam screen must work on phone, iPad and laptop.** Check every position change on all three.

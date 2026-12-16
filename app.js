@@ -471,42 +471,80 @@ function validateQuranData(data){
   return {valid:errors.length===0,errors,verseCount:data.verses.length};
 }
 
+// مواضع مستبعدة نهائياً من السحب (قرار صاحب المسابقة): الفاتحة وأول خمس آيات من البقرة.
+const EXCLUDED_POSITION_VERSES=key=>{const [sura,ayah]=key.split(":").map(Number);return sura===1||(sura===2&&ayah<=5)};
+// السورة القصيرة بجزء عمّ (عدد أسطرها لا يتجاوز هذا الحد) لا تُقسم: تدخل الموضع كاملة أو لا تدخل.
+const SHORT_SURAH_MAX_LINES=9;
 function buildCandidates(data,lineData){
   const chapterMap=new Map(data.chapters.map(c=>[c.id,c.name_arabic]));
   const chapterCounts=new Map(data.chapters.map(c=>[c.id,c.verses_count]));
   const result=[];
   for(let juz=1;juz<=30;juz++){
-    const verses=data.verses.filter(v=>v.juz_number===juz).sort((a,b)=>a.id-b.id).map(verse=>{const layout=lineData.verses[verse.verse_key];return {...verse,layoutPage:Number(layout.page),lineStart:Number(layout.from),lineEnd:Number(layout.to)}});
-    // مواضع متتابعة غير متداخلة (1-8 ثم 9-16...) بدل نافذة منزلقة آية بآية (كانت تولّد مواضع شبه متطابقة).
-    let i=0;
-    while(i<verses.length){
-      const start=verses[i];
+    const verses=data.verses.filter(v=>v.juz_number===juz&&!EXCLUDED_POSITION_VERSES(v.verse_key)).sort((a,b)=>a.id-b.id).map(verse=>{const layout=lineData.verses[verse.verse_key];return {...verse,layoutPage:Number(layout.page),lineStart:Number(layout.from),lineEnd:Number(layout.to)}});
+    // نجمع الآيات في «وحدات»: كل آية وحدة، إلا السورة القصيرة بجزء عمّ فهي وحدة واحدة كاملة.
+    const surahLines=new Map();
+    if(juz===30)verses.forEach(verse=>{const sura=Number(verse.verse_key.split(":")[0]);if(!surahLines.has(sura))surahLines.set(sura,new Map());addVerseLines(surahLines.get(sura),verse)});
+    const units=[];
+    verses.forEach(verse=>{const sura=Number(verse.verse_key.split(":")[0]),whole=juz===30&&countOccupiedLines(surahLines.get(sura))<=SHORT_SURAH_MAX_LINES,last=units.at(-1);if(whole&&last?.sura===sura)last.verses.push(verse);else units.push({sura:whole?sura:null,verses:[verse]})});
+    // مواضع متتابعة غير متداخلة. نفضّل 8 أسطر ثم 9؛ وبجزء عمّ نقبل بين 5 و10 أسطر (و12 عند الضرورة) لإبقاء السور كاملة.
+    const pickFrom=(i,maxLines)=>{
+      const start=units[i].verses[0];
       const [chapter,startAyah]=start.verse_key.split(":").map(Number);
-      const shortSurah=juz===30&&chapter>=93&&chapterCounts.get(chapter)<=20;
-      // نفضّل موضعاً بـ8 أسطر بالضبط، ونسمح بـ9 فقط لو ما وجدت نهاية تعطي 8 (يرفع عدد المواضع ~30% بالأجزاء الطويلة). delta الأصغر يفوز عند التعادل.
-      let bestCandidate=null,bestDelta=Infinity,bestEndIndex=-1;
+      let bestCandidate=null,bestScore=Infinity,bestEndIndex=-1;
       const occupiedLines=new Map();
       let words=0;
-      for(let end=i;end<verses.length;end++){
-        const finish=verses[end],[endChapter,endAyah]=finish.verse_key.split(":").map(Number);
-        addVerseLines(occupiedLines,finish);
-        words+=wordCount(finish.text_uthmani);
+      for(let end=i;end<units.length;end++){
+        units[end].verses.forEach(verse=>{addVerseLines(occupiedLines,verse);words+=wordCount(verse.text_uthmani)});
         const lineCount=countOccupiedLines(occupiedLines);
-        if(lineCount>9)break;
-        if(shortSurah&&endAyah!==chapterCounts.get(endChapter))continue;
-        if(lineCount<8)continue;
-        const delta=Math.abs(lineCount-8);
-        if(delta>=bestDelta)continue;
-        bestDelta=delta;
-        const segments=occupiedLineSegments(occupiedLines);
-        bestCandidate={id:`${juz}-${start.verse_key}-${finish.verse_key}`,juz,chapter,chapterName:chapterMap.get(chapter),endChapter,endChapterName:chapterMap.get(endChapter),startAyah,endAyah,startId:start.id,endId:finish.id,page:start.layoutPage,endPage:finish.layoutPage,words,lineCount,lineModel:"occupied-v2",lineSegments:segments,startKey:start.verse_key,endKey:finish.verse_key};
+        if(lineCount>maxLines)break;
+        if(lineCount<(juz===30?5:8))continue;
+        const finish=units[end].verses.at(-1),[endChapter,endAyah]=finish.verse_key.split(":").map(Number);
+        // بجزء عمّ نفضّل أن ينتهي الموضع بنهاية سورة حتى لا تبقى آيات أخيرة معلّقة في بداية الموضع التالي.
+        const score=(lineCount>=8&&lineCount<=9?lineCount-8:10+Math.abs(lineCount-8))-(juz===30&&endAyah===chapterCounts.get(endChapter)?12:0);
+        if(score>=bestScore)continue;
+        bestScore=score;
+        bestCandidate={id:`${juz}-${start.verse_key}-${finish.verse_key}`,juz,chapter,chapterName:chapterMap.get(chapter),endChapter,endChapterName:chapterMap.get(endChapter),startAyah,endAyah,startId:start.id,endId:finish.id,page:start.layoutPage,endPage:finish.layoutPage,words,lineCount,lineModel:"occupied-v2",lineSegments:occupiedLineSegments(occupiedLines),startKey:start.verse_key,endKey:finish.verse_key};
         bestEndIndex=end;
       }
-      if(bestCandidate){result.push(bestCandidate);i=bestEndIndex+1}
-      else i++; // آية طويلة جداً تتجاوز 9 أسطر لحالها (مثل آية الدَّين) — نجرّب الآية التالية بدل التخلي عن باقي الجزء.
+      return bestCandidate?{candidate:bestCandidate,end:bestEndIndex}:null;
+    };
+    if(juz===30){result.push(...splitJuzAmma(units,chapterMap,chapterCounts));continue}
+    let i=0;
+    while(i<units.length){
+      const picked=pickFrom(i,9);
+      if(picked){result.push(picked.candidate);i=picked.end+1}
+      else i++; // آية طويلة جداً تتجاوز الحد لحالها (مثل آية الدَّين) — نجرّب الوحدة التالية.
     }
   }
   return dedupeCandidates(result);
+}
+// جزء عمّ: تقسيم أمثل للجزء كله (لا تقسيم متتابع جشع) حتى تبدأ المواضع بأوائل السور وتنتهي بخواتيمها قدر الإمكان،
+// مع بقاء كل آية داخل موضع. الكلفة: البعد عن 8 أسطر، وغرامة لكل موضع يلصق آخر سورة بأول سورة أخرى.
+function splitJuzAmma(units,chapterMap,chapterCounts){
+  const n=units.length,suraOf=verse=>Number(verse.verse_key.split(":")[0]),ayahOf=verse=>Number(verse.verse_key.split(":")[1]);
+  const best=new Array(n+1).fill(Infinity),from=new Array(n+1).fill(-1),groups=new Array(n+1).fill(null);best[0]=0;
+  for(let i=0;i<n;i++){
+    if(best[i]===Infinity)continue;
+    const occupiedLines=new Map();
+    for(let end=i;end<n;end++){
+      units[end].verses.forEach(verse=>addVerseLines(occupiedLines,verse));
+      const lineCount=countOccupiedLines(occupiedLines);
+      if(lineCount>12)break;
+      if(lineCount<5)continue;
+      const first=units[i].verses[0],last=units[end].verses.at(-1);
+      const startsMid=ayahOf(first)!==1,endsMid=ayahOf(last)!==chapterCounts.get(suraOf(last)),crosses=suraOf(first)!==suraOf(last);
+      const cost=(lineCount>=8&&lineCount<=9?lineCount-8:2+Math.abs(lineCount-8)*1.5)+(crosses&&startsMid?6:0)+(crosses&&endsMid?6:0)+(lineCount>10?4:0);
+      if(best[i]+cost<best[end+1]){best[end+1]=best[i]+cost;from[end+1]=i;groups[end+1]={lineCount,lineSegments:occupiedLineSegments(occupiedLines)}}
+    }
+  }
+  if(best[n]===Infinity)return [];
+  const result=[];
+  for(let end=n;end>0;end=from[end]){
+    const i=from[end],verses=units.slice(i,end).flatMap(unit=>unit.verses),start=verses[0],finish=verses.at(-1),group=groups[end];
+    const [chapter,startAyah]=start.verse_key.split(":").map(Number),[endChapter,endAyah]=finish.verse_key.split(":").map(Number);
+    result.unshift({id:`30-${start.verse_key}-${finish.verse_key}`,juz:30,chapter,chapterName:chapterMap.get(chapter),endChapter,endChapterName:chapterMap.get(endChapter),startAyah,endAyah,startId:start.id,endId:finish.id,page:start.layoutPage,endPage:finish.layoutPage,words:verses.reduce((sum,verse)=>sum+wordCount(verse.text_uthmani),0),lineCount:group.lineCount,lineModel:"occupied-v2",lineSegments:group.lineSegments,startKey:start.verse_key,endKey:finish.verse_key});
+  }
+  return result;
 }
 function addVerseLines(linesByPage,verse){if(!linesByPage.has(verse.layoutPage))linesByPage.set(verse.layoutPage,new Set());const lines=linesByPage.get(verse.layoutPage);for(let line=verse.lineStart;line<=verse.lineEnd;line++)lines.add(line)}
 function countOccupiedLines(linesByPage){let count=0;linesByPage.forEach(lines=>count+=lines.size);return count}
@@ -4175,7 +4213,7 @@ function resultCommitteeMemberName(participant){return participant?.assessment?.
 function compactAssessmentSummary(participant,draw){const assessment=participant?.assessment;if(!assessment?.positions?.length)return "";const labels={memorization:"حفظ",language:"لغة",tajweed:"تجويد",hesitation:"تردد",positionChange:"تغيير"},failedAt=failurePositionIndex(assessment),drawById=new Map(draw.positions.map(position=>[position.id,position]));const rows=assessment.positions.map((item,index)=>{const result=calculateAssessment({positions:[item]}),errors=Object.keys(labels).filter(type=>(Number(item[type])||0)>0).map(type=>`${labels[type]} ${Number(item[type])} (−${formatAssessmentNumber(result.deductions[type])})`).join(" · ")||"دون أخطاء",position=drawById.get(item.positionId)||draw.positions[index],note=String(item.note||"").trim(),changed=item.changes?.length?` · تغيّر من ${positionTitle(item.changes[item.changes.length-1].oldPosition)}`:"";return `<div class="assessment-print-row ${failedAt===index?"failed-threshold":""}"><b>${index+1}</b><span>${escapeHtml(position?positionTitle(position):`الموضع ${index+1}`)}${escapeHtml(changed)}</span><strong>${escapeHtml(errors)} · مجموع الخصم ${formatAssessmentNumber(result.totalDeduction)}</strong>${failedAt===index?`<small>هنا وصلت العلامة إلى حد الرسوب</small>`:note?`<small>${escapeHtml(note)}</small>`:""}</div>`}).join("");return `<section class="assessment-print-summary"><div class="assessment-print-title"><b>ملخص التقييم الإلكتروني</b>${resultCommitteeName(participant)?`<span>اللجنة: ${escapeHtml(resultCommitteeName(participant))}</span>`:""}</div>${rows}</section>`}
 function showResult(draw){
   const participant=state.participants.find(p=>p.id===draw.participantId);
-  const legacyPositions=draw.positions.some(position=>!Number.isFinite(position.startId)||![8,9].includes(Number(position.lineCount))||position.lineModel!=="occupied-v2");
+  const legacyPositions=draw.positions.some(position=>!Number.isFinite(position.startId)||!(Number(position.juz)===30?Number(position.lineCount)>=5&&Number(position.lineCount)<=12:[8,9].includes(Number(position.lineCount)))||position.lineModel!=="occupied-v2");
   const eligiblePartNumbers=(draw.eligibleParts?.length?draw.eligibleParts:participant?.parts?.length?participant.parts:Array.from({length:draw.level},(_,index)=>index+1)).join("، ");
   const examDate=participant?.assessment?.startedAt||participant?.gradedAt||null;
   openModal(`<div class="result-modal"><div class="print-only print-letterhead"><div><b>جمعية المحافظة على القرآن الكريم</b><span>فرع الكورة</span></div><strong>بسم الله الرحمن الرحيم</strong></div><div class="result-hero"><div><small>جمعية المحافظة على القرآن الكريم | فرع الكورة</small><h2>ورقة مواضع الاختبار</h2><small>${escapeHtml(state.config.competitionName)}</small></div><div class="draw-code"><small>رقم السحب</small><b>${draw.sequence.toString().padStart(4,"0")}</b><small>${escapeHtml(draw.verification)}</small></div></div><div class="result-person"><div><span>اسم المتسابق</span><b>${escapeHtml(draw.name)}</b></div><div><span>رقم الجلوس</span><b>${escapeHtml(draw.seat||"-")}</b></div><div><span>المركز</span><b>${escapeHtml(draw.center)}</b></div><div><span>مستوى الحفظ</span><b>${draw.level} أجزاء</b></div><div><span>موعد الاختبار</span><b>${examDate?formatExamDate(examDate):"لم يبدأ الاختبار بعد"}</b></div><div><span>العمر</span><b>${draw.age||"-"}</b></div></div><div class="positions-list"><div class="positions-title"><span>الرقم</span><span>الموضع المختار</span><span>الصفحة</span></div>${draw.positions.map((p,i)=>positionHtml(p,i)).join("")}</div><div class="print-only print-signatures"><div><span>اسم الممتحن</span><b></b></div><div><span>التوقيع</span><b></b></div><div><span>العلامة النهائية</span><b> / 100</b></div></div><div class="print-only print-footer"><span>تصميم وتطوير م. مأمون محمود الفقيه</span><span>تحسين م. محمد عادل الفقيه</span></div><p class="result-warning">تم تثبيت هذه المواضع وإضافتها إلى قائمة المنع لهذه الدورة.</p><div class="modal-actions"><button class="secondary-btn" data-close>إغلاق</button><button class="secondary-btn" data-reroll="${draw.id}"><i data-lucide="refresh-cw"></i> إعادة موضع بسبب</button><button class="primary-btn" onclick="window.print()"><i data-lucide="printer"></i> طباعة النتيجة</button></div></div>`,"result-modal");
@@ -4267,7 +4305,7 @@ let quranVerseKeyList=null,mushafViewSeq=0;
 function positionVerseKeys(drawPosition){if(!quranVerseKeyList&&quranLines?.verses)quranVerseKeyList=Object.keys(quranLines.verses);const keys=quranVerseKeyList||[],a=keys.indexOf(drawPosition?.startKey),b=keys.indexOf(drawPosition?.endKey);return a<0||b<a?[]:keys.slice(a,b+1)}
 function mushafVerseSelector(key){const [sura,aya]=String(key).split(":").map(Number);return `.quran-madina-html-${String(sura).padStart(3,"0")}-${String(aya).padStart(3,"0")}`}
 // صندوق المصحف: عند فتح موضع جديد يقفز إلى أول سطر منه؛ وعند إعادة الرسم بعد تسجيل خطأ يبقى حيث كان الممتحن (لا يرجع لبداية الموضع).
-function scrollMushafToPosition(viewId,keepScroll=null,tries=0){if(typeof setTimeout!=="function")return;setTimeout(()=>{const viewer=document.getElementById(viewId);if(!viewer){if(tries<20)scrollMushafToPosition(viewId,keepScroll,tries+1);return}const box=viewer.querySelector(".quran-zoom-scroll"),lines=[...viewer.querySelectorAll("quran-madina-html-line")];if(!lines.length||viewer.querySelectorAll("quran-madina-html").length>new Set(lines.map(line=>line.closest("quran-madina-html"))).size){if(tries<40)scrollMushafToPosition(viewId,keepScroll,tries+1);return}if(!box)return;if(keepScroll!==null){box.scrollTop=keepScroll;return}if(box.scrollHeight<=box.clientHeight+2)return;const showSelectors=viewer.dataset.mushafShow||"",first=showSelectors?lines.find(line=>line.offsetParent&&line.querySelector(showSelectors)):null;if(first)box.scrollTop+=first.getBoundingClientRect().top-box.getBoundingClientRect().top-first.getBoundingClientRect().height*.35},tries?50:0)}
+function scrollMushafToPosition(viewId,keepScroll=null,tries=0){if(typeof setTimeout!=="function")return;setTimeout(()=>{const viewer=document.getElementById(viewId);if(!viewer){if(tries<20)scrollMushafToPosition(viewId,keepScroll,tries+1);return}const box=viewer.querySelector(".quran-zoom-scroll"),lines=[...viewer.querySelectorAll("quran-madina-html-line")];if(!lines.length||viewer.querySelectorAll("quran-madina-html").length>new Set(lines.map(line=>line.closest("quran-madina-html"))).size){if(tries<40)scrollMushafToPosition(viewId,keepScroll,tries+1);return}if(!box)return;if(viewer.classList.contains("is-crop")){const shown=lines.filter(line=>line.offsetParent),heads=shown.filter(line=>line.querySelector('.quran-madina-html-sura-start,[class*="-000"]')).length,pageCount=viewer.querySelectorAll("quran-madina-html").length;viewer.style.setProperty("--mushaf-crop-rows",String(Math.round((shown.length-heads*.3+(pageCount-1)*1.2)*100)/100))}if(keepScroll!==null){box.scrollTop=keepScroll;return}if(box.scrollHeight<=box.clientHeight+2)return;const showSelectors=viewer.dataset.mushafShow||"",first=showSelectors?lines.find(line=>line.offsetParent&&line.querySelector(showSelectors)):null;if(first)box.scrollTop+=first.getBoundingClientRect().top-box.getBoundingClientRect().top-first.getBoundingClientRect().height*.35},tries?50:0)}
 // الموضع الذي يمتد على صفحتين يُعرض صفحةً تحت صفحة في الصندوق نفسه بفاصل «الصفحة …»، فيتابع الممتحن القراءة دون أي زر.
 function quranSplitPageHtml(drawPosition){const segments=drawPositionSegments(drawPosition);if(!segments.length)return `<div class="quran-split-empty">تعذر تحميل صفحة المصحف لهذا الموضع</div>`;ensureMushafText();const pages=new Map();segments.forEach(segment=>{if(!pages.has(segment.page))pages.set(segment.page,[]);pages.get(segment.page).push(segment)});const pageEntries=[...pages.entries()],mushafKey=`${drawPosition.startKey||""}|${drawPosition.endKey||""}`,previousBox=typeof document.querySelectorAll==="function"?[...document.querySelectorAll(".quran-text-viewer")].find(item=>item.dataset.mushafKey===mushafKey)?.querySelector(".quran-zoom-scroll"):null,keepScroll=previousBox?previousBox.scrollTop:null,rangesOf=pageSegments=>pageSegments.map(segment=>segment.from===segment.to?segment.from:`${segment.from}-${segment.to}`).join("، "),caption=pageEntries.map(([pageNumber,pageSegments])=>`صفحة ${pageNumber} · الأسطر ${rangesOf(pageSegments)}`).join(" ثم "),viewId=`mushafView${++mushafViewSeq}`,verseKeys=positionVerseKeys(drawPosition),headTop=new Map(),headMark=verseKeys.filter(key=>key.endsWith(":1")).forEach(key=>{const verse=quranLines?.verses?.[key],sura=Number(key.split(":")[0]);if(!verse)return;const top=Math.max(1,verse.from-(sura===1||sura===9?1:2));headTop.set(verse.page,Math.min(top,headTop.get(verse.page)||99))}),cropRows=pageEntries.reduce((sum,[pageNumber,pageSegments])=>{const top=Math.min(...pageSegments.map(x=>x.from),headTop.get(Number(pageNumber))||99);return sum+Math.max(...pageSegments.map(x=>x.to))-top+1},0)+(pageEntries.length-1)*1.2,selectors=verseKeys.map(mushafVerseSelector).join(","),surahHeads=verseKeys.filter(key=>key.endsWith(":1")).map(key=>{const sura=String(key.split(":")[0]).padStart(3,"0");return `.quran-madina-html-${sura}-000,.quran-madina-html-${sura}-0-1`}),showSelectors=[selectors,...surahHeads].filter(Boolean).join(","),style=selectors?`<style>#${viewId} :is(${selectors}){background:var(--mushaf-highlight);border-radius:4px}#${viewId}.is-crop quran-madina-html-line:not(:has(${showSelectors})){display:none!important}</style>`:"",pagesHtml=pageEntries.map(([pageNumber],index)=>`${index?`<div class="mushaf-page-break" role="separator"><span>يتابع الموضع في الصفحة ${pageNumber}</span></div>`:""}<quran-madina-html page="${pageNumber}" headless="true" actions="none"></quran-madina-html>`).join("");scrollMushafToPosition(viewId,keepScroll);return `<div id="${viewId}" data-mushaf-key="${escapeHtml(mushafKey)}" data-mushaf-show="${escapeHtml(showSelectors)}" class="quran-split-viewer quran-text-viewer ${quranViewPref.mode==="crop"&&selectors?"is-crop":""} ${quranViewPref.zoom>1?"is-zoomed":""}" style="--qz:${quranViewPref.zoom};--mushaf-crop-rows:${cropRows};--mushaf-pages:${pageEntries.length}">${style}<div class="quran-zoom-scroll"><div class="quran-split-image quran-text-page" role="group" aria-label="${pageEntries.length>1?`صفحتا المصحف ${pageEntries.map(([n])=>n).join(" و")}`:`صفحة المصحف ${pageEntries[0][0]}`}">${pagesHtml}</div></div><div class="quran-split-toolbar"><button type="button" class="icon-btn" data-quran-zoom="-0.25" aria-label="تصغير">−</button><small data-quran-zoom-label>${Math.round(quranViewPref.zoom*100)}%</small><button type="button" class="icon-btn" data-quran-zoom="0.25" aria-label="تكبير">+</button><button type="button" class="compact-btn" data-quran-zoom="reset">إعادة</button>${selectors?`<button type="button" class="compact-btn" data-quran-view-mode>${quranViewPref.mode==="crop"?"عرض الصفحة كاملة":"قص الأسطر فقط"}</button>`:""}</div><div class="quran-split-caption"><span>${caption}</span></div></div>`}
 function assessmentPositionHtml(position,drawPosition,index,total,chairmanChangeCount,quranPageOffset=0,rerollsUsed=0,tajweedCapWarning=false){const positionDeduction=calculateAssessment({positions:[position]}).totalDeduction,isMember=currentExaminerRole()==="member",memberLocked=isMember&&(Number(chairmanChangeCount)||0)<=(Number(position.positionChange)||0),chairmanRerollLimitReached=!isMember&&(Number(rerollsUsed)||0)>=2,types=Object.keys(ASSESSMENT_RULES),canUndoChange=!isMember&&(Number(position.positionChange)||0)>0&&Boolean(position.changes?.length);return `<article class="exam-position-card exam-split"><div class="exam-split-quran">${quranSplitPageHtml(drawPosition,quranPageOffset)}</div><div class="exam-split-panel"><div class="exam-position-label"><span>الموضع ${index+1} من ${total}</span><b data-position-deduction="${index}">خصم الموضع: ${formatAssessmentNumber(positionDeduction)}</b></div><h2>${escapeHtml(positionTitle(drawPosition))}</h2><p>الجزء ${drawPosition.juz} · الصفحة ${drawPosition.page}</p>${canUndoChange?`<button type="button" class="icon-btn exam-undo-position-change" data-undo-position-change="${index}" title="رجوع للموضع السابق" aria-label="رجوع للموضع السابق"><i data-lucide="undo-2"></i></button>`:""}<div class="exam-actions">${types.map(type=>assessmentActionHtml(position,index,type,type==="positionChange"?(isMember&&memberLocked||(chairmanRerollLimitReached&&"لا يمكنك تغيير الموضع إلا مرتين كحد أقصى")):false,type==="tajweed"&&tajweedCapWarning)).join("")}</div>${examTimerRowHtml()}<label class="exam-note">ملاحظات الموضع<textarea data-assess-note="${index}" rows="2" placeholder="ملاحظة اختيارية عن أداء المتسابق">${escapeHtml(position.note||"")}</textarea></label><button type="button" class="secondary-btn exam-position-complete ${position.completed?"is-done":""}" data-toggle-complete="${index}"><i data-lucide="${position.completed?"check-circle-2":"circle"}"></i> ${position.completed?"أُنهي هذا الموضع":"إنهاء هذا الموضع"}</button></div></article>`}
