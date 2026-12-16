@@ -1050,6 +1050,35 @@ body.exam-fullscreen .examiner-mode-modal{width:100%;max-width:none;height:100dv
 .quran-text-page quran-madina-html:not(:defined){display:block;min-height:60cqw}
 .quran-text-page quran-madina-html-line{margin-right:0}
 .quran-text-viewer.is-crop .quran-text-page{min-height:0}
+/* شريط التكبير ووصف الصفحة في صف واحد لتوفير المساحة الرأسية. */
+.quran-text-viewer{display:flex;flex-wrap:wrap}.quran-text-viewer>.quran-zoom-scroll{flex:1 0 100%}.quran-text-viewer>.quran-split-toolbar,.quran-text-viewer>.quran-split-caption{flex:1 1 auto}.quran-text-viewer>.quran-split-caption{border-inline-start:1px solid var(--line)}
+/* الحاسوب: الصفحة تتّسع للشاشة دون نزول — يُحسب الخط من العرض والارتفاع معًا، وفي «قص الأسطر» يكبر الخط لقلّة الأسطر. */
+@media(min-width:901px){
+  .exam-split-quran .quran-text-viewer{--mushaf-rows:15.6}
+  .exam-split-quran .quran-text-viewer.is-crop{--mushaf-rows:calc(var(--mushaf-crop-rows,15) * 1.04 + .4)}
+  .exam-split-quran .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(18px * var(--qz,1), (100dvh - 306px) * var(--qz,1) / (var(--mushaf-rows) * 1.85)))!important}
+  .exam-split-quran .quran-text-viewer .quran-zoom-scroll{max-height:calc(100dvh - 312px);overscroll-behavior:contain}
+  .exam-split-quran .quran-text-viewer:has(.quran-split-pager) .quran-zoom-scroll{max-height:calc(100dvh - 356px)}
+  .exam-split-quran .quran-text-viewer:has(.quran-split-pager) .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(18px * var(--qz,1), (100dvh - 350px) * var(--qz,1) / (var(--mushaf-rows) * 1.85)))!important}
+}
+/* المساحة الفارغة فوق بطاقة الموضع كانت حشوة عامة من قاعدة main لا تخص شاشة الاختبار. */
+.examiner-screen>main{padding:0}
+/* الحاسوب: «إجمالي الخصم» و«تراجع» في صف واحد مع أزرار التنقل أسفل الشاشة، فلا يلزم النزول للوصول إليهما. */
+@media(min-width:901px){
+  body.exam-fullscreen #modalContent.examiner-mode-modal{display:flex;flex-direction:column}
+  body.exam-fullscreen .examiner-screen{flex:1 0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr auto;align-content:stretch}
+  body.exam-fullscreen .examiner-screen>*{grid-column:1/-1}
+  body.exam-fullscreen .examiner-screen>.examiner-quickbar{grid-column:1;position:sticky;bottom:-14px;z-index:4;margin:10px -16px -14px 0;padding:10px 16px 14px;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;gap:14px}
+  body.exam-fullscreen .examiner-screen>.examiner-quickbar~.examiner-navigation{grid-column:2;margin-inline-start:0;min-width:0}
+  body.exam-fullscreen .examiner-screen .exam-note textarea{min-height:0;height:44px}
+  body.exam-fullscreen .exam-split-panel{top:0;max-height:calc(100dvh - 258px)}body.exam-fullscreen .exam-split-quran{top:0}
+  body.exam-fullscreen .examiner-screen{padding-bottom:0}body.exam-fullscreen .examiner-screen>.examiner-quickbar,body.exam-fullscreen .examiner-screen>.examiner-navigation{bottom:0;margin-bottom:0;padding-bottom:10px}
+}
+/* الهاتف: الصفحة في صندوق أعلى الشاشة يقفز إلى الموضع، وأزرار الخصم تحته مباشرة. */
+@media(max-width:900px){
+  .exam-split-quran .quran-zoom-scroll{max-height:36dvh;overscroll-behavior:contain}
+  .exam-split{gap:10px}
+}
 .quran-split-toolbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px;border-top:1px solid var(--line);flex-wrap:wrap}.quran-split-toolbar .icon-btn{width:30px;height:30px;font-size:18px;font-weight:800}.quran-split-toolbar small{min-width:42px;text-align:center;font-weight:800;color:var(--green-800)}
 .quran-split-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .quran-split-pager{display:flex;align-items:center;gap:8px}
@@ -2244,3 +2273,26 @@ html.theme-dark .exam-timer-row[data-state="done"] .exam-timer-status,html.theme
 html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[aria-pressed="true"]{background:rgba(255,255,255,.06)}
 @media(max-width:420px){.chair-review-compare b{font-size:17px}.chair-review-choice{grid-template-columns:1fr}.chair-diff-seg button{padding:7px 10px}}
 .exam-save-status{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* الهاتف (2026-12-16): صفحة المصحف وأزرار الخصم في شاشة واحدة — صندوق المصحف أقصر ويقفز إلى الموضع،
+   الأزرار في عمودين، وأزرار التنقل في صف واحد، ويُكتفى برقم الصفحة الظاهر تحت اسم الموضع. */
+@media(max-width:520px){
+  .exam-split-quran .quran-zoom-scroll{max-height:31dvh}
+  .exam-split-quran .quran-split-caption>span{display:none}
+  .exam-split-quran .quran-split-caption:not(:has(.quran-split-pager)){display:none}
+  .exam-split-quran .quran-split-toolbar{padding:4px 8px;gap:6px}
+  .exam-position-card.exam-split{padding:8px}
+  .exam-split-panel .exam-position-label{font-size:11px}
+  .exam-split-panel>h2{font-size:16px;margin:2px 0 0}
+  .exam-split-panel>p{font-size:11px}
+  .exam-split-panel .exam-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+  .exam-split-panel .exam-action{grid-template-columns:1fr 30px;gap:4px}
+  .exam-split-panel .exam-action-add{min-height:56px;padding:6px 8px}
+  .exam-split-panel .exam-action.positionChange{grid-column:1/-1}
+  .examiner-navigation{grid-template-columns:1fr 1.35fr 1fr}
+  .examiner-navigation #reviewAssessmentBtn{grid-column:auto;grid-row:auto}
+}
+@media(max-width:380px){
+  .exam-split-panel .exam-action-add small{display:none}
+  .exam-split-panel .exam-action-add{min-height:50px}
+  .exam-split-quran .quran-zoom-scroll{max-height:28dvh}
+}
