@@ -2297,7 +2297,7 @@ html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[a
 }
 /* الهاتف في «قص الأسطر فقط»: يُصغَّر الخط بقدر ما يلزم ليظهر الموضع كله داخل الصندوق دون تمرير (بحد أدنى مقروء). */
 @media(max-width:520px){
-  .exam-split-quran .quran-text-viewer.is-crop .quran-zoom-scroll{max-height:34dvh}
+  .exam-split-quran .quran-text-viewer.is-crop .quran-zoom-scroll{max-height:clamp(34dvh, var(--mushaf-crop-rows,9) * 15px * var(--qz,1) * 2.05 + 16px, 46dvh)}
   .exam-split-quran .quran-text-viewer.is-crop .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(15px * var(--qz,1), 33dvh * var(--qz,1) / (var(--mushaf-crop-rows,9) * 1.9)))!important}
 }
 /* الجهاز اللوحي عموديًا (521–900): الخط يتناسب مع ارتفاع الصندوق حتى يظهر الموضع كاملًا تقريبًا بدل أسطر قليلة بخط ضخم. */
