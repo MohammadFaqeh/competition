@@ -1,3 +1,10 @@
+/* Tajawal served locally (was Google Fonts: render-blocking, failed offline) */
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:400 500;font-display:swap;src:url(assets/fonts/tajawal-arabic-500.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC}
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:400 500;font-display:swap;src:url(assets/fonts/tajawal-latin-500.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/tajawal-arabic-700.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC}
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/tajawal-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:800;font-display:swap;src:url(assets/fonts/tajawal-arabic-800.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC}
+@font-face{font-family:'Tajawal';font-style:normal;font-weight:800;font-display:swap;src:url(assets/fonts/tajawal-latin-800.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 /* ==========================================================================
    منصة المسابقة السنوية القرآنية — Design System
    جمعية المحافظة على القرآن الكريم | فرع الكورة
@@ -2169,3 +2176,68 @@ body:has(#trialStandaloneScreen:not(.hidden)) .color-mode-toggle:not(.docked){to
 .monitor-skeleton small{font-size:13px;color:var(--muted);text-align:center}
 @keyframes monitorShimmer{from{background-position:100% 0}to{background-position:-100% 0}}
 @media (prefers-reduced-motion:reduce){.monitor-skeleton span{animation:none}}
+
+/* ===== round-2 fixes: save indicator, action errors ===== */
+.exam-save-status{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e7f5ee;color:#11603e;width:fit-content}
+.exam-save-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.exam-save-status[data-state="saving"],.exam-save-status[data-state="pending"]{background:#eef2fb;color:#2a4a9b}
+.exam-save-status[data-state="offline"],.exam-save-status[data-state="error"]{background:#fdecea;color:#a3271b}
+html.theme-dark .exam-save-status{background:#123227;color:#9fe3c1}
+html.theme-dark .exam-save-status[data-state="saving"],html.theme-dark .exam-save-status[data-state="pending"]{background:#1b2540;color:#b7c8f5}
+html.theme-dark .exam-save-status[data-state="offline"],html.theme-dark .exam-save-status[data-state="error"]{background:#3a1714;color:#ffb4a9}
+.action-error-box{margin:8px 16px 0;padding:10px 14px;border-radius:10px;background:#fdecea;color:#a3271b;font-weight:700;font-size:14px}
+html.theme-dark .action-error-box{background:#3a1714;color:#ffb4a9}
+.exam-timer-status{font-size:12px;font-weight:700;color:var(--muted);padding-inline-start:6px;border-inline-start:1px solid var(--line)}
+.exam-timer-row[data-state="running"] .exam-timer-status{color:var(--accent-on-surface)}
+.exam-timer-row[data-state="running"] #examTimerValue{color:var(--accent-on-surface)}
+.exam-timer-row[data-state="done"]{border-color:#e0a3a0;background:#fdf1f0}
+.exam-timer-row[data-state="done"] .exam-timer-status,.exam-timer-row[data-state="done"] #examTimerValue{color:#a3271b}
+html.theme-dark .exam-timer-row[data-state="done"]{background:#3a1714;border-color:#6b2c26}
+html.theme-dark .exam-timer-row[data-state="done"] .exam-timer-status,html.theme-dark .exam-timer-row[data-state="done"] #examTimerValue{color:#ffb4a9}
+.exam-timer-controls .compact-btn{display:inline-flex;align-items:center;gap:4px}
+.exam-timer-controls .compact-btn svg{width:15px;height:15px}
+.exam-timer-controls .timer-main{font-weight:800}
+/* committee header: identity + level chips */
+.committee-identity{display:flex;flex-direction:column;gap:4px;min-width:0}
+.committee-topbar .committee-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)}
+.committee-topbar .committee-eyebrow span{font-size:inherit;color:inherit}
+.committee-topbar .committee-eyebrow #committeeName{color:#f3d996}
+.committee-topbar .committee-eyebrow-sep{opacity:.6}
+.committee-topbar h1#committeeExaminerGreeting{margin:0;line-height:1.3;overflow-wrap:anywhere}
+.committee-level-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.committee-topbar .level-chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;line-height:1.4;white-space:nowrap}
+.committee-topbar .level-chip b{font-weight:700}
+.committee-topbar .level-chip small{font-size:12px;color:rgba(255,255,255,.82)}
+.committee-topbar .level-chip.gender-chip{background:#f3d996;border-color:#f3d996;color:#1d2a20}
+@media(max-width:600px){
+  .committee-level-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline-end:-12px;padding-inline-end:12px;mask-image:linear-gradient(to left,#000 85%,transparent)}
+  .committee-level-chips::-webkit-scrollbar{display:none}
+  .committee-topbar .committee-eyebrow{font-size:12px}
+}
+/* chair review: two clear choices, compact width */
+.assessment-review-modal .modal-body{max-width:680px;width:100%;margin-inline:auto}
+.assessment-review-modal .modal-actions{max-width:680px;width:100%;margin-inline:auto}
+.chair-review{margin-top:14px;display:grid;gap:12px}
+.chair-review-note{margin:0;padding:12px 14px;border-radius:10px;background:var(--green-50,#eef6f1);color:var(--ink);font-weight:600;font-size:14px}
+.chair-review-note.is-ok{border-inline-start:4px solid var(--accent-on-surface)}
+.chair-review-compare{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chair-review-compare>div{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:center}
+.chair-review-compare span{display:block;font-size:12px;color:var(--ink-soft);font-weight:600}
+.chair-review-compare b{display:block;font-size:20px;color:var(--ink);margin-top:2px}
+.chair-review-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chair-review-choice button{display:grid;gap:2px;text-align:start;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+.chair-review-choice button b{font-size:15px}
+.chair-review-choice button small{font-size:12px;color:var(--ink-soft)}
+.chair-review-choice button[aria-pressed="true"]{border-color:var(--accent-on-surface);background:var(--green-50,#eef6f1)}
+.chair-review-diffs{display:grid;gap:8px}
+.chair-diff-pos{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface)}
+.chair-diff-pos h4{margin:0 0 4px;font-size:13px;color:var(--ink-soft)}
+.chair-diff-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.chair-diff-pos h4+.chair-diff-row{border-top:0}
+.chair-diff-row>span{font-weight:700;font-size:14px}
+.chair-diff-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex-shrink:0}
+.chair-diff-seg button{border:0;background:transparent;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);cursor:pointer;min-height:36px}
+.chair-diff-seg button[aria-pressed="true"]{background:var(--accent-on-surface);color:#fff}
+html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[aria-pressed="true"]{background:rgba(255,255,255,.06)}
+@media(max-width:420px){.chair-review-compare b{font-size:17px}.chair-review-choice{grid-template-columns:1fr}.chair-diff-seg button{padding:7px 10px}}
+.exam-save-status{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}

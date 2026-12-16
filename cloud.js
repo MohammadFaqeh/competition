@@ -1,3 +1,33 @@
+
+// طابور حفظ المسودة مع إعادة إرسال تلقائية: لو انقطع النت يضل آخر رصد محفوظ بالذاكرة (وبالجهاز عبر saveState)
+// ويُعاد إرساله لحاله لما يرجع النت (حدث online + محاولة كل 5 ثوانٍ). أخطاء السيرفر الصريحة (جلسة ألغتها الإدارة…)
+// ما بتنعاد، بتروح للـ onError مع fatal=true. الحالة بتنبث بحدث exam-save-status لمؤشر «محفوظ / غير محفوظ».
+// جلسة اللجنة انتهت (غالبًا لأن نفس الرمز دخل من جهاز ثاني — جهاز واحد لكل رمز): نبلّغ الواجهة مرة وحدة.
+let committeeSessionEndedNotified=false;
+function notifyCommitteeSessionEnded(){if(committeeSessionEndedNotified)return;committeeSessionEndedNotified=true;try{window.dispatchEvent(new CustomEvent("committee-session-ended"))}catch{}}
+function createRetryingSaveQueue(send){
+  let timer=null,pending=null,retryTimer=null,inFlight=false;
+  const emit=state=>{try{window.dispatchEvent(new CustomEvent("exam-save-status",{detail:{state}}))}catch{}};
+  const isNetwork=error=>!error?.code&&!error?.serverMessage;
+  async function flush(){
+    if(!pending||inFlight)return;
+    const job=pending;inFlight=true;emit("saving");
+    try{await send(job.sessionId,job.snapshot);if(pending===job){pending=null;stopRetry()}emit(pending?"pending":"saved")}
+    catch(error){
+      if(error?.network){emit("offline");startRetry()}
+      else{if(pending===job)pending=null;stopRetry();emit("error");error.fatal=true;(job.onError||console.error)(error)}
+    }finally{inFlight=false;if(pending&&pending!==job&&!retryTimer)flush()}
+  }
+  function startRetry(){if(!retryTimer)retryTimer=setInterval(()=>{if(navigator.onLine!==false)flush()},5000)}
+  function stopRetry(){if(retryTimer)clearInterval(retryTimer);retryTimer=null}
+  if(typeof window.addEventListener==="function")window.addEventListener("online",()=>{if(pending)flush()});
+  return {
+    queue(sessionId,assessment,onError){clearTimeout(timer);pending={sessionId,snapshot:JSON.parse(JSON.stringify(assessment)),onError};emit("pending");timer=setTimeout(flush,300)},
+    cancel(){clearTimeout(timer);timer=null;pending=null;stopRetry()},
+    hasPending(){return Boolean(pending)},
+    flushNow(){clearTimeout(timer);return flush()}
+  };
+}
 "use strict";
 
 window.CloudCompetition=(()=>{
@@ -9,7 +39,7 @@ window.CloudCompetition=(()=>{
   let saveGeneration=0,supervisorSaveGeneration=0,subAdminSaveGeneration=0;
   const config=()=>window.SUPABASE_CONFIG||{};
   const enabled=()=>Boolean(config().url&&config().anonKey&&window.supabase?.createClient);
-  const rpcError=error=>new Error(error?.code?error.message:"تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجددًا");
+  const rpcError=error=>{const e=new Error(error?.code?error.message:"تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجددًا");if(!error?.code)e.network=true;else if(/انتهت جلسة اللجنة/.test(error.message||""))notifyCommitteeSessionEnded();return e};
   // timeoutSignal يضمن سقفاً زمنياً لكل محاولة حفظ، وwithRetry يعيد المحاولة صامتاً مرتين قبل
   // إظهار خطأ للمستخدم — بشرط ألا يكون قد صدر طلب حفظ أحدث بالأثناء (isStale)، منعاً لكتابة بيانات أقدم فوق أحدث.
   function timeoutSignal(ms){const controller=new AbortController();setTimeout(()=>controller.abort(),ms);return controller.signal}
@@ -198,6 +228,8 @@ window.CloudCompetition=(()=>{
   async function listIssueReports(){if(context?.kind==="subAdmin"){const {data,error}=await client.rpc("sub_admin_list_issue_reports",{p_token:context.token});if(error)throw rpcError(error);return data||[]}if(!["admin","supervisor"].includes(context?.kind))return [];const {data,error}=await client.from("committee_issue_reports").select("*").eq("resolved",false).order("created_at",{ascending:false}).limit(200);if(error)throw error;return data||[]}
   async function resolveIssueReport(id){if(context?.kind==="subAdmin"){const {error}=await client.rpc("sub_admin_resolve_issue_report",{p_token:context.token,p_id:id});if(error)throw rpcError(error);return}if(!["admin","supervisor"].includes(context?.kind))return;const {error}=await client.from("committee_issue_reports").update({resolved:true,resolved_at:new Date().toISOString()}).eq("id",id);if(error)throw error}
   async function claimStudent(participantId,drawId,level){const {data,error}=await client.rpc("committee_claim_student",{p_token:context.token,p_participant_id:participantId,p_draw_id:drawId,p_level:Number(level)});if(error)throw rpcError(error);return data}
+  // الإدارة/المشرف/المسؤول الفرعي: إرجاع امتحان معتمد للجنة لتكمّله أو تصحّحه (supabase/round2-gender-round-device-reopen.sql).
+  async function reopenExamSession(participantId){const params={p_participant_id:participantId,p_token:context?.kind==="subAdmin"?context.token:null};const {data,error}=await client.rpc("staff_reopen_exam_session",params);if(error){if(/staff_reopen_exam_session/.test(error.message||"")&&/function|find/i.test(error.message||""))throw new Error("ميزة إرجاع الامتحان بحاجة لتحديث السيرفر أولاً (ملف round2-gender-round-device-reopen.sql)");throw rpcError(error)}return data}
   async function cancelCommitteeSession(participantId){const {error}=await client.rpc("committee_cancel_session",{p_token:context.token,p_participant_id:participantId});if(error)throw rpcError(error)}
   async function createCommitteeDraw(participantId,level,parts,draw,changeReason=""){const {data,error}=await client.rpc("committee_create_draw",{p_token:context.token,p_participant_id:participantId,p_level:Number(level),p_parts:parts.map(Number),p_draw:draw,p_change_reason:changeReason||null});if(error)throw rpcError(error);return data}
   async function listCommitteeUsedPositionIds(){const {data,error}=await client.rpc("committee_used_position_ids",{p_token:context.token});if(error)throw rpcError(error);return data||[]}
@@ -220,9 +252,11 @@ window.CloudCompetition=(()=>{
   // التراجع عن آخر تغيير موضع (ضغطة بالخطأ) — رئيس اللجنة فقط؛ الخادم يعيد الموضع السابق من سجل التبديل.
   async function undoCommitteePositionChange(participantId,drawId,index,oldPosition,assessment){const {data,error}=await client.rpc("committee_undo_position_change",{p_token:context.token,p_participant_id:participantId,p_draw_id:drawId,p_position_index:Number(index),p_old_position:oldPosition,p_assessment:assessment});if(error)throw rpcError(error);return data}
   async function saveSession(sessionId,assessment,status="in_progress",score=null){if(context?.committee){assessment.committeeName=context.committee.name;assessment.committee={id:context.committee.id,name:context.committee.name}}const {data,error}=await client.rpc("committee_save_session",{p_token:context.token,p_session_id:sessionId,p_assessment:assessment,p_status:status,p_score:score});if(error)throw rpcError(error);return data}
-  function queueSessionSave(sessionId,assessment,onError){clearTimeout(sessionSaveTimer);const snapshot=JSON.parse(JSON.stringify(assessment));sessionSaveTimer=setTimeout(()=>saveSession(sessionId,snapshot).catch(onError||console.error),300)}
+  const sessionSaveQueue=createRetryingSaveQueue((sessionId,snapshot)=>saveSession(sessionId,snapshot));
+  function queueSessionSave(sessionId,assessment,onError){sessionSaveQueue.queue(sessionId,assessment,onError)}
   // يمنع مسودة تلقائية متأخرة (queueSessionSave) من الوصول بعد الاعتماد وإرجاع الجلسة لحالة "قيد الاختبار" بعلامة فارغة — استدعها قبل أي حفظ مباشر.
-  function cancelQueuedSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=null}
+  function cancelQueuedSessionSave(){sessionSaveQueue.cancel()}
+  function hasPendingSessionSave(){return sessionSaveQueue.hasPending()}
   // عمداً بلا تنفيذ: الأفعال تُسجَّل من داخل دوال قاعدة البيانات نفسها (audit_log)، هذا فقط لتوافق نداءات قديمة.
   async function log(){return}
   // تنظيف انتهازي لسجلات النشاط الأقدم من 48 ساعة، يُستدعى بصمت تام عند فتح لوحة الإدارة (فشله لا يوقف شيء).
@@ -248,7 +282,7 @@ window.CloudCompetition=(()=>{
   async function setStaffPermissions(subjectType,subjectId,patch){const {data,error}=await client.rpc("admin_set_staff_permissions",{p_subject_type:subjectType,p_subject_id:subjectId,p_patch:patch});if(error)throw rpcError(error);return data}
   async function setCommitteePermissions(committeeId,patch){const {data,error}=await client.rpc("admin_set_committee_permissions",{p_committee_id:committeeId,p_patch:patch});if(error)throw rpcError(error);return data}
 
-  return {accountSections,setAccountSections,enabled,init,getPublicExamCountdown,signInAdmin,updateMyDisplayName,requestLoginRecoveryCode,confirmLoginRecovery,signInCommittee,signInSubAdmin,resumeSubAdmin,refreshCommitteeAccess,signOut,loadCompetitionState,getStateVersion,saveCompetitionState,restoreCompetitionStateInBatches,queueStateSave,markAdminKnownIds,listCommittees,saveCommittee,assignParticipantToCommittee,transferParticipant,setCommitteeActive,deleteCommittee,setCommitteeFinalEdit,setCommitteeSelfDraw,setCommitteeShowScore,setCommitteeShowStatsSummary,deleteParticipantSession,pruneOldLogs,listSessions,listFinalSessions,listActiveSessions,listRecentFinalSessions,listLiveCommitteeSessions,getCommitteeSession,listCommitteeNotifications,reportCommitteeIssue,listIssueReports,resolveIssueReport,lookupChangeTimes,claimStudent,cancelCommitteeSession,createCommitteeDraw,listCommitteeUsedPositionIds,listCommitteeUsedPositionsDetailed,createAdminDraw,createSupervisorDraw,replaceCommitteePosition,undoCommitteePositionChange,saveSession,queueSessionSave,cancelQueuedSessionSave,log,listSubAdmins,saveSubAdmin,deleteSubAdmin,setSubAdminPermissions,saveSubAdminParticipants,queueSubAdminParticipantsSave,markSubAdminKnownIds,createSubAdminDraw,listActivityLog,markSupervisorKnownIds,saveSupervisorState,queueSupervisorSave,listPermissionCatalog,listSupervisorsWithPermissions,setStaffPermissions,setCommitteePermissions,get context(){return context},get client(){return client}};
+  return {reopenExamSession,accountSections,setAccountSections,enabled,init,getPublicExamCountdown,signInAdmin,updateMyDisplayName,requestLoginRecoveryCode,confirmLoginRecovery,signInCommittee,signInSubAdmin,resumeSubAdmin,refreshCommitteeAccess,signOut,loadCompetitionState,getStateVersion,saveCompetitionState,restoreCompetitionStateInBatches,queueStateSave,markAdminKnownIds,listCommittees,saveCommittee,assignParticipantToCommittee,transferParticipant,setCommitteeActive,deleteCommittee,setCommitteeFinalEdit,setCommitteeSelfDraw,setCommitteeShowScore,setCommitteeShowStatsSummary,deleteParticipantSession,pruneOldLogs,listSessions,listFinalSessions,listActiveSessions,listRecentFinalSessions,listLiveCommitteeSessions,getCommitteeSession,listCommitteeNotifications,reportCommitteeIssue,listIssueReports,resolveIssueReport,lookupChangeTimes,claimStudent,cancelCommitteeSession,createCommitteeDraw,listCommitteeUsedPositionIds,listCommitteeUsedPositionsDetailed,createAdminDraw,createSupervisorDraw,replaceCommitteePosition,undoCommitteePositionChange,saveSession,queueSessionSave,hasPendingSessionSave,cancelQueuedSessionSave,log,listSubAdmins,saveSubAdmin,deleteSubAdmin,setSubAdminPermissions,saveSubAdminParticipants,queueSubAdminParticipantsSave,markSubAdminKnownIds,createSubAdminDraw,listActivityLog,markSupervisorKnownIds,saveSupervisorState,queueSupervisorSave,listPermissionCatalog,listSupervisorsWithPermissions,setStaffPermissions,setCommitteePermissions,get context(){return context},get client(){return client}};
 })();
 
 // "اختبارات ديوان الحفاظ - فرع الكورة": مسار مستقل عن المسابقة السنوية من ناحية بيانات
@@ -259,7 +293,7 @@ window.CloudCompetition=(()=>{
 window.DiwanCompetition=(()=>{
   let saveTimer=null,saveGeneration=0;
   const client=()=>window.CloudCompetition.client;
-  const rpcError=error=>new Error(error?.code?error.message:"تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجددًا");
+  const rpcError=error=>{const e=new Error(error?.code?error.message:"تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجددًا");if(!error?.code)e.network=true;else if(/انتهت جلسة اللجنة/.test(error.message||""))notifyCommitteeSessionEnded();return e};
   const isAdmin=()=>window.CloudCompetition.context?.kind==="admin";
   // مشرف المسابقة/المسؤول الفرعي: نفس عمليات الإدارة عبر دوال diwan_staff_* (راجع supabase/diwan-sub-admin-supervisor-view.sql)،
   // والخادم يحصر المسؤول الفرعي بجنس حسابه. p_token = رمز جلسة المسؤول الفرعي (null للمشرف، يُعرَّف بحساب Auth).
@@ -365,9 +399,11 @@ window.DiwanCompetition=(()=>{
   // مسودة تلقائية مؤجَّلة (300ms، نفس queueSessionSave بالسنوية) — cancelQueuedSessionSave تُستدعى
   // قبل أي حفظ مباشر (اعتماد/فتح مراجعة) لمنع مسودة متأخرة من إرجاع الجلسة "قيد الاختبار" بعلامة فارغة.
   let sessionSaveTimer=null;
-  function queueSessionSave(sessionId,assessment,onError){clearTimeout(sessionSaveTimer);const snapshot=JSON.parse(JSON.stringify(assessment));sessionSaveTimer=setTimeout(()=>saveSession(sessionId,snapshot,"in_progress",null).catch(onError||console.error),300)}
-  function cancelQueuedSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=null}
+  const sessionSaveQueue=createRetryingSaveQueue((sessionId,snapshot)=>saveSession(sessionId,snapshot,"in_progress",null));
+  function queueSessionSave(sessionId,assessment,onError){sessionSaveQueue.queue(sessionId,assessment,onError)}
+  function cancelQueuedSessionSave(){sessionSaveQueue.cancel()}
+  function hasPendingSessionSave(){return sessionSaveQueue.hasPending()}
 
   return {loadState,loadViewerState,listViewerSessions,getStateVersion,saveState,queueStateSave,markAdminKnownIds,createDraw,transferParticipant,deleteParticipantDraw,listSessions,
-    loadCommitteeState,listCommitteeSessions,listTakenDraws,claimStudent,saveSession,cancelSession,getSession,replacePosition,undoPositionChange,restoreStateInBatches,queueSessionSave,cancelQueuedSessionSave};
+    loadCommitteeState,listCommitteeSessions,listTakenDraws,claimStudent,saveSession,cancelSession,getSession,replacePosition,undoPositionChange,restoreStateInBatches,queueSessionSave,hasPendingSessionSave,cancelQueuedSessionSave};
 })();
