@@ -101,3 +101,16 @@ A static web application (Arabic, RTL) that runs an oral exam competition end-to
 - Do not commit or push unless explicitly asked to in that turn.
 - Do not discard or revert unrelated existing changes (staged, unstaged, or untracked) while working on a task.
 - Avoid destructive Git commands (`reset --hard`, `checkout --`/`restore` over uncommitted work, `clean -f`, force-push, branch deletion) unless explicitly approved for that specific action.
+
+## 10. Owner decisions (settled — do not re-ask)
+
+Recorded 2026-12-16 from the owner's answers during the full-site review.
+
+- **Ungraded students in results:** after a cycle ends the owner gives every student who was not examined a score of 0. Showing them as 0 in the results export is acceptable; an "exclude ungraded" option is a nice-to-have only.
+- **Diwan data scoping:** Diwan students must reach only the committees of their own gender. Female committees receive female students; male committees receiving female data is a bug (must be filtered server-side in `diwan_committee_load_state`).
+- **Diwan is for both genders.** Only females are active today; males have no rules or students yet. Build every Diwan feature gender-aware from the start.
+- **Male Diwan serial format:** `ذ/<student number>/2027`, numbered in order starting at `001` (female format stays `ث/...`).
+- **Transfer modal:** offering committees of the other gender when transferring a student is a serious bug. Only same-gender committees may appear.
+- **Positions crossing surahs** are allowed, but every drawn position must be complete (never cut short).
+- **Diwan exams require an open round.** Starting a Diwan exam with no open round must be blocked.
+- **Testing accounts:** testing as admin is enough; sub-admin and supervisor accounts do not need separate test passes.
