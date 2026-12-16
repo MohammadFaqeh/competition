@@ -84,7 +84,7 @@ begin
       select 1 from public.diwan_state ds,jsonb_array_elements(coalesce(ds.payload->'config'->'rounds','[]')) r
       where ds.id=1 and coalesce(r->>'closedAt','')='' and coalesce(r->>'cancelled','false')<>'true'
     ) then
-      raise exception 'ما في جولة ديوان مفتوحة — الإدارة بتفتح جولة من لوحة ديوان الحفاظ أولاً';
+      raise exception 'لا توجد جولة مفتوحة في ديوان الحفاظ — يجب أن تفتح الإدارة جولة أولًا';
     end if;
     insert into public.diwan_exam_sessions(participant_id,draw_id,committee_id,stage,level,level_name)
     values(p_participant_id,p_draw_id,v_committee.id,p_stage,p_level,p_level_name) returning * into v_session;
@@ -218,10 +218,10 @@ begin
     end if;
     v_actor=v_role;
   end if;
-  if coalesce(v_participant->>'withdrawn','false')='true' then raise exception 'هذا المتسابق منسحب — ألغِ الانسحاب أولاً'; end if;
+  if coalesce(v_participant->>'withdrawn','false')='true' then raise exception 'هذا المتسابق منسحب — ألغِ الانسحاب أولًا'; end if;
   select * into v_session from public.exam_sessions where participant_id=p_participant_id for update;
-  if v_session.id is null then raise exception 'ما في امتحان إلكتروني لهذا المتسابق'; end if;
-  if v_session.status<>'final' then raise exception 'الامتحان مش معتمد أصلاً — اللجنة بتقدر تكمّله'; end if;
+  if v_session.id is null then raise exception 'لا يوجد اختبار إلكتروني لهذا المتسابق'; end if;
+  if v_session.status<>'final' then raise exception 'هذا الاختبار غير معتمد أصلًا ويمكن للجنة استكماله'; end if;
   v_assessment=coalesce(v_session.assessment,'{}'::jsonb)-'result'-'finalizedAt';
   v_assessment=v_assessment||jsonb_build_object('status','draft','updatedAt',to_jsonb(now()),
     'revisions',coalesce(v_assessment->'revisions','[]'::jsonb)||jsonb_build_array(jsonb_build_object(
