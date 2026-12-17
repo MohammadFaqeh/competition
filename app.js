@@ -4223,9 +4223,18 @@ function competitionDrawUsage(){
   return (state.draws||[]).map(draw=>{const participant=byId.get(draw.participantId);return {...competitionDrawProfile(participant||{level:draw.level,center:draw.center},draw.level),center:String(draw.center||participant?.center||"").trim(),positionIds:drawHeldPositionIds(draw)}});
 }
 function diwanDrawProfile(participant,stage,level){return {levelKey:`D${Number(stage)||0}-${Number(level)||0}`,gender:participant?.gender||"أنثى",center:String(participant?.center||"").trim()}}
+// الديوان يقيس التكرار داخل الجولة الحالية فقط (قرار صاحب المسابقة 2026-12-17): الجولة المفتوحة من بدايتها،
+// وإن لم تكن جولة مفتوحة فالسحوبات بعد إغلاق آخر جولة (تجهيز الجولة القادمة)، وبلا جولات إطلاقاً تُحسب كل السحوبات.
+function diwanCurrentRoundStart(){
+  let rounds=[];try{rounds=diwanRounds()}catch{rounds=[]}
+  const open=rounds.find(round=>!round.closedAt);
+  if(open)return new Date(open.startedAt).getTime();
+  const lastClosed=Math.max(...rounds.map(round=>new Date(round.closedAt).getTime()).filter(Number.isFinite));
+  return Number.isFinite(lastClosed)?lastClosed:-Infinity;
+}
 function diwanDrawUsage(){
-  const byId=new Map((diwanState?.participants||[]).map(participant=>[participant.id,participant]));
-  return (diwanState?.draws||[]).map(draw=>{const participant=byId.get(draw.participantId);return {...diwanDrawProfile(participant,draw.stage,draw.level),center:String(draw.center||participant?.center||"").trim(),positionIds:drawHeldPositionIds(draw)}});
+  const byId=new Map((diwanState?.participants||[]).map(participant=>[participant.id,participant])),since=diwanCurrentRoundStart();
+  return (diwanState?.draws||[]).filter(draw=>{const at=new Date(draw.createdAt).getTime();return !Number.isFinite(at)||at>=since}).map(draw=>{const participant=byId.get(draw.participantId);return {...diwanDrawProfile(participant,draw.stage,draw.level),center:String(draw.center||participant?.center||"").trim(),positionIds:drawHeldPositionIds(draw)}});
 }
 function availableForParts(parts,level=null){return candidates.filter(c=>parts.includes(c.juz))}
 function updateAvailability(){const parts=selectedParts(),level=Number($("#drawLevel")?.value)||null,available=availableForParts(parts,level);const count=$("#availableCount");count.textContent=parts.length?`${formatNumber(available.length)} موضعاً`:"اختر متسابقًا بأجزاء مكتملة";count.classList.toggle("is-empty",!parts.length);const trigger=$("#drawForm .draw-trigger");if(trigger){const name=String($("#drawName")?.value||"").trim(),missing=!name?"اختر متسابقًا أو اكتب اسمه أولاً":!level?"اختر مستوى الحفظ أولاً":!parts.length?"حدّد أجزاء المتسابق أولاً":"";trigger.classList.toggle("is-not-ready",!!missing);trigger.setAttribute("aria-disabled",missing?"true":"false");const hint=trigger.querySelector("small");if(hint){if(!hint.dataset.readyText)hint.dataset.readyText=hint.textContent;hint.textContent=missing||hint.dataset.readyText}}}
