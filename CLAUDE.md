@@ -131,3 +131,9 @@ Added 2026-12-16 (positions):
 - **Never drawn:** the Fatiha and the first five verses of al-Baqara (`EXCLUDED_POSITION_VERSES`). Applies to the competition, Diwan and the trial section (they share `candidates`).
 - **Juz Amma (30):** a short surah is never split; it is drawn whole or not at all. The owner said "4–5 lines or less"; the team proposed applying it to every surah of 9 lines or fewer (one position), because the 5-line limit left half-surah starts in القارعة/الليل/العلق; the owner confirmed the 9-line limit on 2026-12-17 (`SHORT_SURAH_MAX_LINES=9`). Positions in juz 30 are split optimally (`splitJuzAmma`) so they start at surah starts, 5–12 lines each, no verse left out.
 - **Exam screen must work on phone, iPad and laptop.** Check every position change on all three.
+
+Added 2026-12-17 (draw fairness):
+
+- **One draw rule for the competition and Diwan** (`drawSmartPositions`): fully automatic, no human choice. The juz stays random among the student's juz; inside it the least-repeated position is taken (same center+level+gender avoided first, then same level+gender, then same level, then everyone; ties random). The juz changes only when all its positions already went to the same level and gender. Position changes (admin and committee chair) follow the same rule. The trial section stays plain random. The owner's principle: fairness means everything is automatic and by chance; popularity of a juz does not matter.
+- **Drawing is done by the admin** in practice; simultaneous draws from several devices are not a concern.
+

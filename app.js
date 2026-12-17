@@ -1546,8 +1546,7 @@ function openCommitteeSelfDrawModal(participantId){
       const pools=new Map(parts.map(j=>[j,availableForParts([j],level)]));
       const eligibleParts=parts.filter(j=>pools.get(j).length);
       if(eligibleParts.length<questionCount)throw new Error("لا توجد مواضع كافية ضمن الأجزاء المختارة");
-      const drawnParts=secureShuffle(eligibleParts).slice(0,questionCount);
-      const positions=drawnParts.map(j=>pools.get(j)[randomIndex(pools.get(j).length)]).sort((a,b)=>a.juz-b.juz);
+      const positions=drawSmartPositions(eligibleParts,questionCount,competitionDrawProfile(participant,level),competitionDrawUsage(),j=>pools.get(j));
       const draw={id:uid("DRAW"),sequence:nextDrawSequence(),participantId,name:participant.name,seat:participant.seat,center:participant.center,age:participant.age||null,level,eligibleParts:parts,positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};
       draw.verification=await createVerification(draw);
       const result=await window.CloudCompetition.createCommitteeDraw(participantId,level,parts,draw);
@@ -2046,23 +2045,22 @@ function openDiwanParticipantModal(participant=null){
     saveDiwanState();closeModal();renderDiwanParticipants();toast("تم حفظ بيانات المتسابق");
   });
 }
-// مواضع القرآن (candidates) مشتركة عالمياً بلا أي منع تكرار (راجع buildCandidates) — إعادة
-// استخدام مباشرة بلا أي فحص إضافي، تماماً كما تفعل availableForParts بالمسابقة السنوية.
+// مواضع القرآن (candidates) مشتركة بين المسابقة والديوان؛ تقليل التكرار يتم عند الاختيار نفسه
+// (drawSmartPositions / leastUsedPosition) بحسب سحوبات الديوان فقط.
 function diwanAvailableForParts(parts){return candidates.filter(c=>parts.includes(c.juz))}
 function nextDiwanDrawSequence(){return Math.max(0,...diwanState.draws.map(draw=>Number(draw.sequence)||0))+1}
 // اختيار `count` جزء من `juzPool` (كلها إن تساوى العددان)، موضع عشوائي واحد من كل جزء مختار —
 // تُستخدم لمراحل ١-٣ (count=10 من ١٠ أجزاء مختارة) وللنهائي (count=6 لكل مجموعة من ٣، انظر
 // makeDiwanFinalDraw). لا علاقة لهذا بـLEVEL_QUESTIONS (نسبة السنوية، غير مناسبة هنا).
-function drawOnePositionPerJuz(juzPool,count){
-  const pools=new Map(juzPool.map(juz=>[juz,diwanAvailableForParts([juz])]));
-  const eligible=juzPool.filter(juz=>pools.get(juz)?.length);
-  if(eligible.length<count)throw new Error("لا توجد مواضع كافية ضمن الأجزاء المختارة");
-  return secureShuffle(eligible).slice(0,count).map(juz=>pools.get(juz)[randomIndex(pools.get(juz).length)]).sort((a,b)=>a.juz-b.juz);
+function drawOnePositionPerJuz(juzPool,count,profile=null){
+  const positions=drawSmartPositions(juzPool,count,profile,profile?diwanDrawUsage():[],juz=>diwanAvailableForParts([juz]));
+  if(!positions)throw new Error("لا توجد مواضع كافية ضمن الأجزاء المختارة");
+  return positions;
 }
 async function makeDiwanStageDraw(participant,chosenJuz){
   if(!diwanSerialOf(participant))throw new Error(DIWAN_SERIAL_MISSING_MESSAGE);
   await ensureQuranReady();
-  const positions=drawOnePositionPerJuz(chosenJuz,chosenJuz.length);
+  const positions=drawOnePositionPerJuz(chosenJuz,chosenJuz.length,diwanDrawProfile(participant,participant.stage,participant.level));
   const draw={id:uid("DDRAW"),sequence:nextDiwanDrawSequence(),participantId:participant.id,name:participant.name,seat:participant.seat,center:participant.center,age:participant.age||null,stage:participant.stage,level:Number(participant.level),eligibleParts:[...chosenJuz],positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};
   draw.verification=await createVerification(draw);
   if(isDiwanCloudWriter())Object.assign(draw,await window.DiwanCompetition.createDraw(draw));
@@ -2072,7 +2070,7 @@ async function makeDiwanStageDraw(participant,chosenJuz){
 async function makeDiwanFinalDraw(participant){
   if(!diwanSerialOf(participant))throw new Error(DIWAN_SERIAL_MISSING_MESSAGE);
   await ensureQuranReady();
-  const positions=DIWAN_FINAL_BANDS.flatMap(band=>drawOnePositionPerJuz(band,6)).sort((a,b)=>a.juz-b.juz);
+  const finalProfile=diwanDrawProfile(participant,4,30),positions=DIWAN_FINAL_BANDS.flatMap(band=>drawOnePositionPerJuz(band,6,finalProfile)).sort((a,b)=>a.juz-b.juz);
   const draw={id:uid("DDRAW"),sequence:nextDiwanDrawSequence(),participantId:participant.id,name:participant.name,seat:participant.seat,center:participant.center,age:participant.age||null,stage:4,level:30,eligibleParts:Array.from({length:30},(_,i)=>i+1),positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};
   draw.verification=await createVerification(draw);
   if(isDiwanCloudWriter())Object.assign(draw,await window.DiwanCompetition.createDraw(draw));
@@ -4187,6 +4185,48 @@ function saveDrawParticipantParts(){
 function levelChanged(){const level=Number($("#drawLevel").value);$("#drawQuestionCount").value=LEVEL_QUESTIONS[level]||3;updateAvailability()}
 function selectedParts(){const participant=state.participants.find(item=>item.id===$("#drawParticipant").value);return participant&&participant.parts?.length===participant.level?[...participant.parts]:[]}
 // تكرار نفس الموضع بين متسابقين مختلفين مقبول — اختيار عشوائي بحت (randomIndex) بلا أي تفضيل حسب سبق الاستخدام.
+// ===== قاعدة السحب الموحّدة (المسابقة السنوية وديوان الحفاظ) — قرار صاحب المسابقة 2026-12-17 =====
+// السحب آلي بالكامل بلا أي تدخل بشري: الجزء يُختار عشوائياً تماماً من أجزاء الطالب كما كان. وداخل الجزء يُختار
+// الموضع الأقل تكراراً لمن يشبه الطالب: أولاً من نفس المركز والمستوى والجنس، ثم نفس المستوى والجنس، ثم نفس المستوى،
+// ثم الجميع؛ وعند التساوي يُختار عشوائياً. ولا يُستبدل الجزء العشوائي بجزء آخر من أجزاء الطالب إلا إذا كانت كل
+// مواضعه قد أُعطيت لطلاب من نفس المستوى والجنس. (محاكاة على 490 طالباً: التكرار بين طلاب نفس المستوى والجنس
+// انخفض من نحو 85% من الطلاب إلى نحو 1%، مع بقاء نصيب كل جزء قريباً من السحب العشوائي.)
+const DRAW_SAME_LEVEL_GENDER_COST=1000;
+function drawUsageWeight(entry,profile){
+  if(!entry||!profile||entry.levelKey!==profile.levelKey)return 1;
+  const sameGender=!entry.gender||!profile.gender||entry.gender===profile.gender;
+  if(!sameGender)return 30;
+  const sameCenter=Boolean(entry.center)&&entry.center===profile.center;
+  return sameCenter?11000:1000;
+}
+function positionUsageCost(entries,profile){
+  const cost=new Map();
+  (entries||[]).forEach(entry=>{const weight=drawUsageWeight(entry,profile);(entry.positionIds||[]).forEach(id=>{if(id)cost.set(id,(cost.get(id)||0)+weight)})});
+  return cost;
+}
+function leastUsedPosition(pool,cost){
+  if(!pool?.length)return null;
+  const costOf=position=>cost.get(position.id)||0,min=Math.min(...pool.map(costOf)),best=pool.filter(position=>costOf(position)===min);
+  return best[randomIndex(best.length)];
+}
+function drawSmartPositions(parts,count,profile,entries,poolFor){
+  const cost=positionUsageCost(entries,profile),pools=new Map(parts.map(juz=>[juz,poolFor(juz)||[]])),eligible=parts.filter(juz=>pools.get(juz).length);
+  if(eligible.length<count)return null;
+  const minCost=juz=>Math.min(...pools.get(juz).map(position=>cost.get(position.id)||0));
+  const shuffled=secureShuffle(eligible),open=shuffled.filter(juz=>minCost(juz)<DRAW_SAME_LEVEL_GENDER_COST),full=shuffled.filter(juz=>minCost(juz)>=DRAW_SAME_LEVEL_GENDER_COST).sort((a,b)=>minCost(a)-minCost(b));
+  return [...open,...full].slice(0,count).map(juz=>leastUsedPosition(pools.get(juz),cost)).sort((a,b)=>a.juz-b.juz);
+}
+function drawHeldPositionIds(draw){return [...(draw.positions||[]).map(position=>position?.id),...(draw.rerolls||[]).map(reroll=>reroll?.old?.id)].filter(Boolean)}
+function competitionDrawProfile(participant,level){return {levelKey:resolveParticipantLevelId(participant)||`P${Number(level)||Number(participant?.level)||0}`,gender:participant?.gender||"",center:String(participant?.center||"").trim()}}
+function competitionDrawUsage(){
+  const byId=new Map((state.participants||[]).map(participant=>[participant.id,participant]));
+  return (state.draws||[]).map(draw=>{const participant=byId.get(draw.participantId);return {...competitionDrawProfile(participant||{level:draw.level,center:draw.center},draw.level),center:String(draw.center||participant?.center||"").trim(),positionIds:drawHeldPositionIds(draw)}});
+}
+function diwanDrawProfile(participant,stage,level){return {levelKey:`D${Number(stage)||0}-${Number(level)||0}`,gender:participant?.gender||"أنثى",center:String(participant?.center||"").trim()}}
+function diwanDrawUsage(){
+  const byId=new Map((diwanState?.participants||[]).map(participant=>[participant.id,participant]));
+  return (diwanState?.draws||[]).map(draw=>{const participant=byId.get(draw.participantId);return {...diwanDrawProfile(participant,draw.stage,draw.level),center:String(draw.center||participant?.center||"").trim(),positionIds:drawHeldPositionIds(draw)}});
+}
 function availableForParts(parts,level=null){return candidates.filter(c=>parts.includes(c.juz))}
 function updateAvailability(){const parts=selectedParts(),level=Number($("#drawLevel")?.value)||null,available=availableForParts(parts,level);const count=$("#availableCount");count.textContent=parts.length?`${formatNumber(available.length)} موضعاً`:"اختر متسابقًا بأجزاء مكتملة";count.classList.toggle("is-empty",!parts.length);const trigger=$("#drawForm .draw-trigger");if(trigger){const name=String($("#drawName")?.value||"").trim(),missing=!name?"اختر متسابقًا أو اكتب اسمه أولاً":!level?"اختر مستوى الحفظ أولاً":!parts.length?"حدّد أجزاء المتسابق أولاً":"";trigger.classList.toggle("is-not-ready",!!missing);trigger.setAttribute("aria-disabled",missing?"true":"false");const hint=trigger.querySelector("small");if(hint){if(!hint.dataset.readyText)hint.dataset.readyText=hint.textContent;hint.textContent=missing||hint.dataset.readyText}}}
 
@@ -4199,7 +4239,7 @@ async function performDraw(event){
   if(questionCount<1||questionCount>Math.min(15,parts.length))return showDrawError("عدد الأسئلة يجب ألا يتجاوز عدد الأجزاء المختارة أو 15 سؤالاً");
   const pools=new Map(parts.map(j=>[j,availableForParts([j],level)]));const eligibleParts=parts.filter(j=>pools.get(j).length);
   if(eligibleParts.length<questionCount)return showDrawError("لا توجد مواضع كافية ضمن الأجزاء المختارة.");
-  const drawnParts=secureShuffle(eligibleParts).slice(0,questionCount);const positions=drawnParts.map(j=>pools.get(j)[randomIndex(pools.get(j).length)]).sort((a,b)=>a.juz-b.juz);
+  const positions=drawSmartPositions(eligibleParts,questionCount,competitionDrawProfile(registeredParticipant,level),competitionDrawUsage(),j=>pools.get(j));
   const draw={id:uid("DRAW"),sequence:nextDrawSequence(),participantId:$("#drawParticipant").value||null,name:$("#drawName").value.trim(),seat:$("#drawSeat").value.trim(),center:$("#drawCenter").value.trim(),age:Number($("#drawAge").value)||null,level,eligibleParts:parts,positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};
   if(submit){submit.disabled=true;submit.textContent="جارٍ سحب مواضع الطلاب..."}
   try{draw.verification=await createVerification(draw);if(operationMode==="cloud"&&cloudEnabled&&window.CloudCompetition.context?.kind==="admin")Object.assign(draw,await window.CloudCompetition.createAdminDraw(draw));else if(operationMode==="cloud"&&cloudEnabled&&window.CloudCompetition.context?.kind==="subAdmin")Object.assign(draw,await window.CloudCompetition.createSubAdminDraw(draw));else if(operationMode==="cloud"&&cloudEnabled&&window.CloudCompetition.context?.kind==="supervisor")Object.assign(draw,await window.CloudCompetition.createSupervisorDraw(draw));state.draws.push(draw);if(operationMode!=="cloud")saveState();renderAll();await playIndividualReveal(draw);showResult(draw);$("#drawForm").reset();$("#drawLevel").disabled=false;$("#drawPartsSummary").textContent="اختر متسابقًا مسجلًا";updateAvailability()}catch(drawError){showDrawError(drawError.message)}finally{if(submit){submit.disabled=false;submit.innerHTML=submitOriginalHtml??"إجراء السحب"}}
@@ -4429,7 +4469,7 @@ function openElectronicAssessment(draw,cloudSession=null,jumpToIndex=null){
 }
 function failurePositionIndex(assessment,passScore=PASS_SCORE){let deduction=0;for(let index=0;index<(assessment?.positions||[]).length;index++){deduction+=calculateAssessment({positions:[assessment.positions[index]]}).totalDeduction;if(100-deduction<passScore)return index}return -1}
 function updateAssessmentSummary(assessment,passScore=PASS_SCORE){const result=calculateAssessment(assessment,passScore),failureIndex=failurePositionIndex(assessment,passScore);$("#assessmentLiveScore").textContent=formatAssessmentNumber(result.score);$("#assessmentLiveScore").className=result.passed?"pass-text":"fail-text";$("#assessmentTotalDeduction").textContent=formatAssessmentNumber(result.totalDeduction);$("#assessmentSummaryRows").innerHTML=Object.entries(ASSESSMENT_RULES).map(([type,rule])=>`<div><span>${rule.label} (${result.totals[type]})</span><b>−${formatAssessmentNumber(result.deductions[type])}</b></div>`).join("");const old=$("#assessmentFailureWarning");if(old)old.remove();if(failureIndex>=0){const chairman=currentExaminerRole()==="chairman";$("#activeAssessmentPosition").insertAdjacentHTML("afterend",`<div id="assessmentFailureWarning" class="assessment-failure-warning"><b>تجاوز المتسابق الحد الأعلى المسموح للنجاح</b><span>وصلت العلامة إلى أقل من ${passScore} عند الموضع ${failureIndex+1}. ${chairman?"يمكنكم إنهاء الاختبار الآن (تُسجَّل علامته «غير مكتمل» مباشرة) أو الاستمرار.":"بانتظار رئيس اللجنة لإنهاء الاختبار."}</span>${chairman?`<button type="button" id="finishFailedAssessment" class="danger-btn">إنهاء الاختبار الآن</button>`:""}</div>`)}}
-async function replaceAssessmentPosition(draw,participant,assessment,index){if((draw.rerolls?.length||0)>=2)return toast("تم استخدام الحد الأقصى لتبديل الموضع (مرتان) لهذا المتسابق");if(!(await askConfirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟",{confirmLabel:"خصم 10 وتغيير الموضع",danger:true})))return;const old=draw.positions[index],pool=availableForParts([old.juz],draw.level).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");const replacement=pool[randomIndex(pool.length)],entry=assessment.positions[index];entry.positionChange=(Number(entry.positionChange)||0)+1;entry.changes=entry.changes||[];entry.changes.push({oldPosition:old,newPosition:replacement,committeeName:window.CloudCompetition.context?.committee?.name||"الإدارة",at:new Date().toISOString(),oldAssessmentSnapshot:{memorization:entry.memorization,language:entry.language,tajweed:entry.tajweed,hesitation:entry.hesitation,note:entry.note,completed:entry.completed}});
+async function replaceAssessmentPosition(draw,participant,assessment,index){if((draw.rerolls?.length||0)>=2)return toast("تم استخدام الحد الأقصى لتبديل الموضع (مرتان) لهذا المتسابق");if(!(await askConfirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟",{confirmLabel:"خصم 10 وتغيير الموضع",danger:true})))return;const old=draw.positions[index],pool=availableForParts([old.juz],draw.level).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");const replacement=leastUsedPosition(pool,positionUsageCost(competitionDrawUsage(),competitionDrawProfile(participant,draw.level))),entry=assessment.positions[index];entry.positionChange=(Number(entry.positionChange)||0)+1;entry.changes=entry.changes||[];entry.changes.push({oldPosition:old,newPosition:replacement,committeeName:window.CloudCompetition.context?.committee?.name||"الإدارة",at:new Date().toISOString(),oldAssessmentSnapshot:{memorization:entry.memorization,language:entry.language,tajweed:entry.tajweed,hesitation:entry.hesitation,note:entry.note,completed:entry.completed}});
   // الموضع الجديد يبدأ تقييماً مستقلاً — الموضع القديم محفوظ بـoldAssessmentSnapshot (لا يُفقد).
   entry.memorization=0;entry.language=0;entry.tajweed=0;entry.hesitation=0;entry.note="";entry.completed=false;
   entry.positionId=replacement.id;draw.positions[index]=replacement;assessment.actions.push({positionId:replacement.id,type:"positionChange",delta:1,at:new Date().toISOString(),oldPositionId:old.id});assessment.updatedAt=new Date().toISOString();if(operationMode==="cloud"&&window.CloudCompetition.context?.kind==="committee")await window.CloudCompetition.replaceCommitteePosition(participant.id,draw.id,index,replacement,assessment);else saveState();draw.rerolls=draw.rerolls||[];draw.rerolls.push({positionIndex:index,at:new Date().toISOString()});saveAssessmentDraft(participant);toast(`تم تغيير الموضع ${index+1} بموضع آخر من الجزء ${old.juz}`)}
@@ -4806,7 +4846,7 @@ async function replaceDiwanAssessmentPosition(draw,participant,assessment,index)
   if(!(await askConfirm("سيتم خصم 10 علامات واختيار موضع مختلف عشوائيًا من الجزء نفسه. هل تريد المتابعة؟",{confirmLabel:"خصم 10 وتغيير الموضع",danger:true})))return;
   const old=draw.positions[index],pool=diwanAvailableForParts([old.juz]).filter(item=>item.id!==old.id&&!draw.positions.some(position=>position.id===item.id));
   if(!pool.length)throw new Error("لا يوجد موضع بديل متاح في الجزء نفسه");
-  const replacement=pool[randomIndex(pool.length)],entry=assessment.positions[index];
+  const replacement=leastUsedPosition(pool,positionUsageCost(diwanDrawUsage(),diwanDrawProfile(participant,draw.stage,draw.level))),entry=assessment.positions[index];
   entry.positionChange=(Number(entry.positionChange)||0)+1;
   entry.changes=entry.changes||[];
   entry.changes.push({oldPosition:old,newPosition:replacement,committeeName:window.CloudCompetition.context?.committee?.name||"الإدارة",at:new Date().toISOString(),oldAssessmentSnapshot:{memorization:entry.memorization,language:entry.language,tajweed:entry.tajweed,hesitation:entry.hesitation,note:entry.note,completed:entry.completed}});
@@ -4956,13 +4996,13 @@ async function runBulkDraw(participants){
     button.textContent=`جارٍ السحب ${completed+1} من ${participants.length}`;
     if(p.parts?.length!==p.level){missingPartsNames.push(p.name);continue}const parts=p.parts;const questionCount=Math.min(LEVEL_QUESTIONS[p.level]||3,parts.length);const pools=new Map(parts.map(j=>[j,availableForParts([j],p.level)]));const eligibleParts=parts.filter(j=>pools.get(j).length);
     if(eligibleParts.length<questionCount){noPositionsNames.push(p.name);continue}
-    const drawnParts=secureShuffle(eligibleParts).slice(0,questionCount);const positions=drawnParts.map(j=>pools.get(j)[randomIndex(pools.get(j).length)]).sort((a,b)=>a.juz-b.juz);const draw={id:uid("DRAW"),sequence:nextDrawSequence(),participantId:p.id,name:p.name,seat:p.seat,center:p.center,age:p.age,level:p.level,eligibleParts:parts,positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};draw.verification=await createVerification(draw);state.draws.push(draw);saveState();completed++;
+    const positions=drawSmartPositions(eligibleParts,questionCount,competitionDrawProfile(p,p.level),competitionDrawUsage(),j=>pools.get(j));const draw={id:uid("DRAW"),sequence:nextDrawSequence(),participantId:p.id,name:p.name,seat:p.seat,center:p.center,age:p.age,level:p.level,eligibleParts:parts,positions,createdAt:new Date().toISOString(),rerolls:[],verification:""};draw.verification=await createVerification(draw);state.draws.push(draw);saveState();completed++;
   }
   renderAll();openModal(`<div class="modal-head"><h2>اكتمل السحب الجماعي</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><div class="bulk-summary"><div><b>${completed}</b><span>نتيجة تم حفظها</span></div><div><b>${missingPartsNames.length+noPositionsNames.length}</b><span>لم يتم سحبه</span></div></div>${missingPartsNames.length?`<p class="form-error"><b>لم تُسجل أجزاؤهم، يُرجى تعبئتها ثم إعادة السحب لهم:</b> ${missingPartsNames.map(escapeHtml).join("، ")}</p>`:""}${noPositionsNames.length?`<p class="form-error"><b>تعذر توفير مواضع غير متداخلة لهم:</b> ${noPositionsNames.map(escapeHtml).join("، ")}</p>`:""}${!missingPartsNames.length&&!noPositionsNames.length?"<p>جميع النتائج جاهزة في سجل السحوبات ويمكن فتح كل نتيجة وطباعتها.</p>":""}</div><div class="modal-actions"><button class="secondary-btn" data-close>إغلاق</button><button id="goHistoryAfterBulk" class="primary-btn">عرض سجل السحوبات</button></div>`);$("#goHistoryAfterBulk").onclick=()=>{closeModal();navigate("history")};
 }
 function positionTitle(p){return p.endChapter&&p.endChapter!==p.chapter?`${p.chapterName} (${p.startAyah}) إلى ${p.endChapterName} (${p.endAyah})`:`${p.chapterName} (${p.startAyah}${p.endAyah!==p.startAyah?` - ${p.endAyah}`:""})`}
 function positionHtml(p,i){return `<article class="position-card"><span class="position-number">${i+1}</span><div><h3>${escapeHtml(positionTitle(p))}</h3><p>الجزء ${p.juz} · ${p.lineCount?`${p.lineCount} أسطر · `:""}${p.words} كلمة · ${p.startKey} إلى ${p.endKey}</p></div><div class="page-number"><span>الصفحة</span><b>${p.page}</b></div></article>`}
-function requestReroll(drawId){const draw=state.draws.find(d=>d.id===drawId);openModal(`<form id="rerollForm"><div class="modal-head"><h2>إعادة سحب موضع</h2><button class="icon-btn" type="button" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><label>الموضع المطلوب تغييره<select id="rerollIndex">${draw.positions.map((p,i)=>`<option value="${i}">${i+1}. ${escapeHtml(positionTitle(p))}</option>`).join("")}</select></label><label>سبب إعادة السحب<textarea id="rerollReason" required rows="3" placeholder="يُحفظ السبب في سجل الدورة"></textarea></label></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>إلغاء</button><button class="primary-btn">تأكيد وإعادة السحب</button></div></form>`);$("#rerollForm").onsubmit=e=>{e.preventDefault();const index=Number($("#rerollIndex").value),old=draw.positions[index],everHeld=new Set([...draw.positions.map(p=>p.id),...(draw.rerolls||[]).map(r=>r.old.id)]),pool=availableForParts([old.juz],draw.level).filter(c=>!everHeld.has(c.id));if(!pool.length)return toast("لا يوجد بديل آخر في هذا الجزء لم يسبق أن أُعطي لهذا المتسابق");const replacement=pool[randomIndex(pool.length)];draw.rerolls.push({old,reason:$("#rerollReason").value.trim(),at:new Date().toISOString()});draw.positions[index]=replacement;const participant=state.participants.find(item=>item.id===draw.participantId);if(participant?.assessment?.drawId===draw.id){participant.assessment.status="draft";delete participant.assessment.result;if(participant.scoreSource==="electronic"){delete participant.score;delete participant.gradedAt;delete participant.scoreSource}}saveState();renderAll();showResult(draw);toast("تم تغيير الموضع وإعادة التقييم الإلكتروني إلى مسودة")}}
+function requestReroll(drawId){const draw=state.draws.find(d=>d.id===drawId);openModal(`<form id="rerollForm"><div class="modal-head"><h2>إعادة سحب موضع</h2><button class="icon-btn" type="button" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><label>الموضع المطلوب تغييره<select id="rerollIndex">${draw.positions.map((p,i)=>`<option value="${i}">${i+1}. ${escapeHtml(positionTitle(p))}</option>`).join("")}</select></label><label>سبب إعادة السحب<textarea id="rerollReason" required rows="3" placeholder="يُحفظ السبب في سجل الدورة"></textarea></label></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>إلغاء</button><button class="primary-btn">تأكيد وإعادة السحب</button></div></form>`);$("#rerollForm").onsubmit=e=>{e.preventDefault();const index=Number($("#rerollIndex").value),old=draw.positions[index],everHeld=new Set([...draw.positions.map(p=>p.id),...(draw.rerolls||[]).map(r=>r.old.id)]),pool=availableForParts([old.juz],draw.level).filter(c=>!everHeld.has(c.id));if(!pool.length)return toast("لا يوجد بديل آخر في هذا الجزء لم يسبق أن أُعطي لهذا المتسابق");const replacement=leastUsedPosition(pool,positionUsageCost(competitionDrawUsage(),competitionDrawProfile(state.participants.find(item=>item.id===draw.participantId)||{level:draw.level,center:draw.center},draw.level)));draw.rerolls.push({old,reason:$("#rerollReason").value.trim(),at:new Date().toISOString()});draw.positions[index]=replacement;const participant=state.participants.find(item=>item.id===draw.participantId);if(participant?.assessment?.drawId===draw.id){participant.assessment.status="draft";delete participant.assessment.result;if(participant.scoreSource==="electronic"){delete participant.score;delete participant.gradedAt;delete participant.scoreSource}}saveState();renderAll();showResult(draw);toast("تم تغيير الموضع وإعادة التقييم الإلكتروني إلى مسودة")}}
 
 function renderHistory(){{const none=!state.draws.length;[["#deleteAllDrawsBtn","لا توجد سحوبات لحذفها"],["#exportHistoryBtn","لا توجد سحوبات لتصديرها"]].forEach(([sel,why])=>{const b=$(sel);if(b){b.disabled=none;b.title=none?why:""}})}const query=$("#historySearch").value.trim().toLowerCase();const list=[...state.draws].reverse().filter(d=>`${d.name} ${d.sequence} ${d.verification}`.toLowerCase().includes(query));$("#historyTable").closest(".table-wrap").classList.toggle("is-empty",!list.length);$("#historyTable").innerHTML=list.length?list.map(d=>`<tr><td><strong>${d.sequence.toString().padStart(4,"0")}</strong><small>${d.verification}</small></td><td><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(d.center)}</small></td><td>${d.level} أجزاء</td><td>${d.positions.map(p=>`ج${p.juz}: ${escapeHtml(positionTitle(p))}`).join("<br>")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="compact-btn" data-result="${d.id}"><i data-lucide="eye"></i> عرض</button><button class="icon-btn delete-icon" data-delete-draw="${d.id}" title="حذف السحب"><i data-lucide="trash-2"></i></button></div></td></tr>`).join(""):`<tr><td class="table-empty" colspan="6">لا توجد سحوبات مسجلة</td></tr>`;$$(`[data-result]`).forEach(b=>b.onclick=()=>showResult(state.draws.find(d=>d.id===b.dataset.result)));$$(`[data-delete-draw]`).forEach(b=>b.onclick=()=>confirmDeleteDraw(b.dataset.deleteDraw));lucide.createIcons()}
 function confirmDeleteDraw(drawId){const draw=state.draws.find(d=>d.id===drawId);if(!draw)return;openModal(`<div class="modal-head"><h2>حذف السحب</h2><button class="icon-btn" data-close><i data-lucide="x"></i></button></div><div class="modal-body"><p>هل تريد حذف سحب <b>${escapeHtml(draw.name)}</b> رقم ${draw.sequence.toString().padStart(4,"0")}؟</p><p class="form-error">ستصبح مواضع هذا السحب متاحة من جديد. وإذا كانت لهذا المتسابق علامة أو تقييم فسيُحذف ويعود إلى حالة بانتظار السحب.</p></div><div class="modal-actions"><button class="secondary-btn" data-close>إلغاء</button><button id="deleteDrawNow" class="danger-btn"><i data-lucide="trash-2"></i> حذف السحب</button></div>`);$("#deleteDrawNow").onclick=()=>{state.deletions=state.deletions||[];state.deletions.push({type:"draw",drawId:draw.id,sequence:draw.sequence,name:draw.name,at:new Date().toISOString()});state.draws=state.draws.filter(d=>d.id!==drawId);const participant=state.participants.find(p=>p.id===draw.participantId);if(participant&&!state.draws.some(d=>d.participantId===participant.id)){delete participant.score;delete participant.gradedAt;delete participant.scoreSource;delete participant.assessment}saveState();closeModal();renderAll();toast("تم حذف السحب وتقييمه وتحرير مواضعه")}}
