@@ -129,5 +129,5 @@ Added 2026-12-16 (owner's answers to the round-2 report):
 Added 2026-12-16 (positions):
 
 - **Never drawn:** the Fatiha and the first five verses of al-Baqara (`EXCLUDED_POSITION_VERSES`). Applies to the competition, Diwan and the trial section (they share `candidates`).
-- **Juz Amma (30):** a short surah is never split; it is drawn whole or not at all. The owner said "4–5 lines or less"; the team proposed applying it to every surah of 9 lines or fewer (one position), because the 5-line limit left half-surah starts in القارعة/الليل/العلق — awaiting the owner's confirmation (`SHORT_SURAH_MAX_LINES`). Positions in juz 30 are split optimally (`splitJuzAmma`) so they start at surah starts, 5–12 lines each, no verse left out.
+- **Juz Amma (30):** a short surah is never split; it is drawn whole or not at all. The owner said "4–5 lines or less"; the team proposed applying it to every surah of 9 lines or fewer (one position), because the 5-line limit left half-surah starts in القارعة/الليل/العلق; the owner confirmed the 9-line limit on 2026-12-17 (`SHORT_SURAH_MAX_LINES=9`). Positions in juz 30 are split optimally (`splitJuzAmma`) so they start at surah starts, 5–12 lines each, no verse left out.
 - **Exam screen must work on phone, iPad and laptop.** Check every position change on all three.
