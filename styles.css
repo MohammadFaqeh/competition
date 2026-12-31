@@ -2313,13 +2313,7 @@ html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[a
   .exam-split-quran .quran-text-viewer.is-crop .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(18px * var(--qz,1), 41dvh * var(--qz,1) / (var(--mushaf-crop-rows,9) * 1.9)))!important}
 }
 /* 2026-12-31 — طلب المالك: «تغيير الموضع» وأزرار أسفل شاشة الاختبار أصغر ومتناسقة، دون المساس بالمصحف.
-   تغيير الموضع: شريط رفيع بسطر واحد بدل بطاقة بارتفاع بطاقات الأخطاء. */
-.exam-actions .exam-action.positionChange{grid-column:1/-1;grid-template-columns:1fr}
-.exam-actions .exam-action.positionChange .exam-action-add{min-height:40px;display:flex;align-items:center;gap:8px;padding:5px 12px;border-width:1px}
-.exam-actions .exam-action.positionChange .exam-action-add svg{position:static;order:-1;width:15px;height:15px;flex:none}
-.exam-actions .exam-action.positionChange .exam-action-add span{font-size:13px;white-space:nowrap}
-.exam-actions .exam-action.positionChange .exam-action-add small{display:block;flex:1 1 auto;min-width:0;font-size:11px;line-height:1.4}
-.exam-actions .exam-action.positionChange .exam-action-add strong{grid-row:auto;grid-column:auto;margin:0;font-size:17px;min-width:28px;height:26px;display:inline-grid;place-items:center;border-radius:999px;background:color-mix(in srgb,currentColor 10%,transparent)}
+   بطاقات الأخطاء: عدّاد بشكل «− العدد +» بلون لكل نوع، وتغيير الموضع زر صغير بعرض محتواه. */
 /* أزرار أسفل الشاشة: ارتفاع 40px، «التالي» هو الزر الرئيس أثناء الاختبار، و«اعتماد العلامة النهائية» بإطار. */
 .examiner-navigation{display:flex;align-items:center;gap:8px}
 .examiner-navigation button{height:40px;min-height:40px;padding:0 16px;font-size:14px;flex:0 0 auto;min-width:104px;gap:6px}
@@ -2337,3 +2331,51 @@ html.theme-dark .examiner-navigation :is(#reviewAssessmentBtn,#finishTrialAssess
   .examiner-navigation #previousAssessmentPosition,.examiner-navigation #nextAssessmentPosition{min-width:0;padding-inline:12px}
 }
 @media(max-width:360px){.examiner-navigation button{font-size:13px;padding-inline:8px}}
+
+/* بطاقات الأخطاء (2026-12-31): البطاقة كلها تضيف خطأً كما كانت، والدائرة «+» تدل على ذلك، و«−» بجانب العدد. */
+.exam-actions{gap:8px}
+.exam-actions .exam-action{--acc:var(--green-900);--acc-soft:color-mix(in srgb,var(--acc) 9%,var(--surface));display:block;position:relative}
+.exam-actions .exam-action.language{--acc:#356a89}
+.exam-actions .exam-action.tajweed{--acc:#94701f}
+.exam-actions .exam-action.hesitation{--acc:#6a4c9c}
+html.theme-dark .exam-actions .exam-action{--acc:#9db4e8}
+html.theme-dark .exam-actions .exam-action.language{--acc:#7fb6d4}
+html.theme-dark .exam-actions .exam-action.tajweed{--acc:#e2c47a}
+html.theme-dark .exam-actions .exam-action.hesitation{--acc:#bba3e6}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add,
+html.theme-dark .exam-actions .exam-action:not(.positionChange) .exam-action-add{width:100%;min-height:64px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center;padding:9px 14px 9px 54px;border:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));border-inline-start:4px solid var(--acc);border-radius:12px;background:var(--acc-soft);color:var(--ink);text-align:right;transition:background .15s,transform .1s}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add:hover{background:color-mix(in srgb,var(--acc) 14%,var(--surface))}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add:active{transform:scale(.985);background:color-mix(in srgb,var(--acc) 20%,var(--surface))}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add span{grid-column:1;grid-row:1;font-size:14px;font-weight:800;color:var(--ink)}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add small,
+html.theme-dark .exam-actions .exam-action:not(.positionChange) .exam-action-add small{display:block;grid-column:1;grid-row:2;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add svg{position:static;grid-column:2;grid-row:1/3;width:30px;height:30px;padding:7px;box-sizing:border-box;border-radius:50%;background:var(--acc);color:var(--surface);stroke-width:3}
+.exam-actions .exam-action:not(.positionChange) .exam-action-add strong{grid-column:3;grid-row:1/3;margin:0;min-width:30px;text-align:center;font-size:26px;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.exam-actions .exam-action:not(.positionChange) .exam-action-minus{position:absolute;left:10px;top:50%;translate:0 -50%;width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--surface);color:var(--acc);font-size:20px;line-height:1}
+.exam-actions .exam-action:not(.positionChange) .exam-action-minus:hover{background:var(--acc-soft)}
+.exam-actions .exam-action-cap-warning{margin-top:6px}
+/* تغيير الموضع: زر صغير بعرض محتواه، أحمر هادئ، والعدد شارة. */
+.exam-actions .exam-action.positionChange{grid-column:1/-1;display:block;text-align:right}
+.exam-actions .exam-action.positionChange .exam-action-add{width:auto;max-width:100%;min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 14px;border:1px solid color-mix(in srgb,var(--red) 30%,var(--line));border-radius:999px}
+.exam-actions .exam-action.positionChange .exam-action-add svg{position:static;order:-1;width:15px;height:15px;flex:none;margin-inline-start:6px}
+.exam-actions .exam-action.positionChange .exam-action-add span{font-size:13px;white-space:nowrap}
+.exam-actions .exam-action.positionChange .exam-action-add small{display:block;font-size:11px;line-height:1.4;min-width:0}
+.exam-actions .exam-action.positionChange .exam-action-add strong{grid-row:auto;grid-column:auto;margin:0;font-size:14px;min-width:26px;height:26px;display:inline-grid;place-items:center;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent)}
+/* الهاتف: البطاقة أضيق، فيصعد العدد بجانب الاسم وتصغر الدائرتان. */
+@media(max-width:520px){
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add,html.theme-dark .exam-actions .exam-action:not(.positionChange) .exam-action-add{min-height:58px;padding:7px 9px 7px 44px;column-gap:6px;border-radius:10px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add span{font-size:13px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add small{font-size:10px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add svg{width:24px;height:24px;padding:5px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add strong{font-size:22px;min-width:20px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-minus{left:6px;width:30px;height:30px;font-size:18px}
+}
+/* الهاتف: الاسم في سطر، و«− العدد +» تحته، ويُخفى سطر الخصم التفصيلي لضيق البطاقة. */
+@media(max-width:520px){
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add,html.theme-dark .exam-actions .exam-action:not(.positionChange) .exam-action-add{grid-template-columns:minmax(0,1fr) auto auto;row-gap:6px;padding:8px 10px 8px 46px}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add span{grid-column:1/-1;grid-row:1;white-space:nowrap}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add small,html.theme-dark .exam-actions .exam-action:not(.positionChange) .exam-action-add small{display:none}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add svg{grid-column:2;grid-row:2}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-add strong{grid-column:3;grid-row:2}
+  .exam-actions .exam-action:not(.positionChange) .exam-action-minus{top:auto;bottom:8px;translate:none}
+}
