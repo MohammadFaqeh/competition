@@ -2312,3 +2312,28 @@ html.theme-dark .chair-review-note,html.theme-dark .chair-review-choice button[a
   .exam-split-quran .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(20px * var(--qz,1), 41dvh * var(--qz,1) / (9.5 * 1.9)))!important}
   .exam-split-quran .quran-text-viewer.is-crop .quran-text-page quran-madina-html{font-size:min(100cqw / 16.9, max(18px * var(--qz,1), 41dvh * var(--qz,1) / (var(--mushaf-crop-rows,9) * 1.9)))!important}
 }
+/* 2026-12-31 — طلب المالك: «تغيير الموضع» وأزرار أسفل شاشة الاختبار أصغر ومتناسقة، دون المساس بالمصحف.
+   تغيير الموضع: شريط رفيع بسطر واحد بدل بطاقة بارتفاع بطاقات الأخطاء. */
+.exam-actions .exam-action.positionChange{grid-column:1/-1;grid-template-columns:1fr}
+.exam-actions .exam-action.positionChange .exam-action-add{min-height:40px;display:flex;align-items:center;gap:8px;padding:5px 12px;border-width:1px}
+.exam-actions .exam-action.positionChange .exam-action-add svg{position:static;order:-1;width:15px;height:15px;flex:none}
+.exam-actions .exam-action.positionChange .exam-action-add span{font-size:13px;white-space:nowrap}
+.exam-actions .exam-action.positionChange .exam-action-add small{display:block;flex:1 1 auto;min-width:0;font-size:11px;line-height:1.4}
+.exam-actions .exam-action.positionChange .exam-action-add strong{grid-row:auto;grid-column:auto;margin:0;font-size:17px;min-width:28px;height:26px;display:inline-grid;place-items:center;border-radius:999px;background:color-mix(in srgb,currentColor 10%,transparent)}
+/* أزرار أسفل الشاشة: ارتفاع 40px، «التالي» هو الزر الرئيس أثناء الاختبار، و«اعتماد العلامة النهائية» بإطار. */
+.examiner-navigation{display:flex;align-items:center;gap:8px}
+.examiner-navigation button{height:40px;min-height:40px;padding:0 16px;font-size:14px;flex:0 0 auto;min-width:104px;gap:6px}
+.examiner-navigation button svg{width:17px;height:17px}
+.examiner-navigation :is(#reviewAssessmentBtn,#finishTrialAssessmentBtn){background:var(--surface);color:var(--green-900);border:1.5px solid var(--green-900);box-shadow:none}
+html.theme-dark .examiner-navigation :is(#reviewAssessmentBtn,#finishTrialAssessmentBtn){color:var(--ink);border-color:var(--green-200,#8fa3c4)}
+@media(min-width:901px){
+  .examiner-navigation{justify-content:flex-end}
+  .examiner-navigation :is(#reviewAssessmentBtn,#finishTrialAssessmentBtn){order:1;margin-inline-end:8px}
+  .examiner-navigation #previousAssessmentPosition{order:2}
+  .examiner-navigation #nextAssessmentPosition{order:3}
+}
+@media(max-width:900px){
+  .examiner-navigation :is(#reviewAssessmentBtn,#finishTrialAssessmentBtn){flex:1 1 auto;min-width:0;padding-inline:10px}
+  .examiner-navigation #previousAssessmentPosition,.examiner-navigation #nextAssessmentPosition{min-width:0;padding-inline:12px}
+}
+@media(max-width:360px){.examiner-navigation button{font-size:13px;padding-inline:8px}}
