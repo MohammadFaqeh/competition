@@ -137,3 +137,8 @@ Added 2026-12-17 (draw fairness):
 - **One draw rule for the competition and Diwan** (`drawSmartPositions`): fully automatic, no human choice. The juz stays random among the student's juz; inside it the least-repeated position is taken (same center+level+gender avoided first, then same level+gender, then same level, then everyone; ties random). The juz changes only when all its positions already went to the same level and gender. Position changes (admin and committee chair) follow the same rule. The trial section stays plain random. The owner's principle: fairness means everything is automatic and by chance; popularity of a juz does not matter.
 - **Drawing is done by the admin** in practice; simultaneous draws from several devices are not a concern.
 
+
+Added 2026-12-31 (exam screen design):
+
+- **Exam screen controls:** the owner approved the compact footer (التالي filled, السابق secondary, اعتماد العلامة النهائية outlined, 40px high), the error counters as tinted "− count +" cards with one colour per type (the whole card still adds an error), and «تغيير الموضع» as a small pill sized to its content. The mushaf side of the exam screen stays as it is.
+- **Verse highlight** must survive the library's hover reset (`background-color … !important` on the highlight rule).
